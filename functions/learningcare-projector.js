@@ -86,19 +86,35 @@ function createLearningCareProjector({ db, auth = null, logger = console } = {})
     }
 
     const studentUserId = resolveStudentUserId(bundle.student, links);
-    if (studentUserId) {
+    let provisionedStudentUserId = studentUserId;
+
+    if (!provisionedStudentUserId && auth) {
+      const studentCode = cleanString(bundle.student.studentCode || bundle.student.student_code || bundle.studentId);
+      if (studentCode) {
+        const provisionResult = await provisionStudentAccount(studentCode, studentId, {
+          ...bundle.student,
+          id: studentId,
+          sourceTenantId: tenantId,
+        });
+        if (provisionResult.provisioned) {
+          provisionedStudentUserId = provisionResult.studentUserId;
+        }
+      }
+    }
+
+    if (provisionedStudentUserId) {
       const selfView = buildStudentView({
         bundle,
         attendanceSummary,
         learningPath,
-        wallet: await summarizeVoucherWallet(studentUserId, studentId),
+        wallet: await summarizeVoucherWallet(provisionedStudentUserId, studentId),
         rewards: await summarizeRewards(bundle),
         link: null,
         familyId: null,
       });
-      familyWrites.push(safeSet(db.collection('studentSelfViews').doc(studentUserId), selfView));
+      familyWrites.push(safeSet(db.collection('studentSelfViews').doc(provisionedStudentUserId), selfView));
       if (options.syncClaims !== false && auth) {
-        familyWrites.push(syncStudentClaims(studentUserId, studentId));
+        familyWrites.push(syncStudentClaims(provisionedStudentUserId, studentId));
       }
     }
 
@@ -109,7 +125,8 @@ function createLearningCareProjector({ db, auth = null, logger = console } = {})
       tenantId,
       studentId,
       familyViews: links.length,
-      studentSelfView: Boolean(studentUserId),
+      studentSelfView: Boolean(provisionedStudentUserId),
+      provisioned: !studentUserId && Boolean(provisionedStudentUserId),
     };
   };
 
@@ -139,7 +156,19 @@ function createLearningCareProjector({ db, auth = null, logger = console } = {})
     await normalizeLinkDocument(linkId, link, normalizedLink);
     await syncParentClaims(normalizedLink.parentUserId);
     await syncFamiliesForLinks([normalizedLink]);
-    return projectStudent(resolved.tenantId, resolved.studentId);
+
+    const projectResult = await projectStudent(resolved.tenantId, resolved.studentId);
+
+    const bundle = await loadStudentBundle(resolved.tenantId, resolved.studentId);
+    if (bundle.student && normalizedLink.studentCode && auth) {
+      await provisionStudentAccount(
+        normalizedLink.studentCode,
+        resolved.studentId,
+        { ...bundle.student, id: resolved.studentId, sourceTenantId: resolved.tenantId },
+      );
+    }
+
+    return projectResult;
   };
 
   const cleanupLink = async (linkId, linkData = null) => {
@@ -698,6 +727,103 @@ function createLearningCareProjector({ db, auth = null, logger = console } = {})
     }
   }
 
+  async function provisionStudentAccount(studentCode, studentId, studentData = {}) {
+    if (!auth || !studentCode) {
+      return { skipped: true, reason: 'missing auth or studentCode' };
+    }
+
+    const normalizedStudentCode = cleanString(studentCode).toUpperCase();
+    if (!normalizedStudentCode) {
+      return { skipped: true, reason: 'invalid studentCode' };
+    }
+
+    const studentEmail = `${normalizedStudentCode}@learningcare.ivs`;
+
+    try {
+      let studentUserId;
+
+      try {
+        const existingUser = await auth.getUserByEmail(studentEmail);
+        studentUserId = existingUser.uid;
+        logger.info('[LearningCare projector] student account already exists', {
+          studentEmail,
+          studentUserId,
+          studentId,
+        });
+      } catch (error) {
+        if (error?.code !== 'auth/user-not-found') {
+          throw error;
+        }
+
+        const randomPassword = generateSecurePassword();
+        const studentName = cleanString(
+          studentData.fullName || studentData.full_name || studentData.name || normalizedStudentCode,
+        );
+
+        const userRecord = await auth.createUser({
+          email: studentEmail,
+          emailVerified: false,
+          password: randomPassword,
+          displayName: studentName,
+          disabled: false,
+        });
+
+        studentUserId = userRecord.uid;
+        logger.info('[LearningCare projector] student account created', {
+          studentEmail,
+          studentUserId,
+          studentId,
+          studentCode: normalizedStudentCode,
+        });
+      }
+
+      await syncStudentClaims(studentUserId, studentId);
+
+      const studentUpdate = {
+        studentUserId,
+        studentEmail,
+        authUid: studentUserId,
+      };
+
+      if (studentData.id && studentData.sourceTenantId) {
+        await safeSet(
+          doc(studentData.sourceTenantId, SOURCE_COLLECTIONS.students, studentData.id),
+          studentUpdate,
+        );
+      }
+
+      return {
+        provisioned: true,
+        studentUserId,
+        studentEmail,
+        studentId,
+        studentCode: normalizedStudentCode,
+      };
+    } catch (error) {
+      logger.error('[LearningCare projector] student account provisioning failed', {
+        studentCode: normalizedStudentCode,
+        studentId,
+        reason: error?.message || String(error),
+        code: error?.code,
+      });
+      return {
+        provisioned: false,
+        error: error?.message || String(error),
+        studentCode: normalizedStudentCode,
+        studentId,
+      };
+    }
+  }
+
+  function generateSecurePassword() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    let password = '';
+    for (let i = 0; i < 32; i += 1) {
+      password += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return password;
+  }
+
   async function cleanupStudentViews(studentId) {
     await Promise.all([
       db.collection('studentAttendanceSummaries').doc(studentId).delete(),
@@ -738,6 +864,7 @@ function createLearningCareProjector({ db, auth = null, logger = console } = {})
     cleanupLink,
     syncStudentsForClass,
     backfillAll,
+    provisionStudentAccount,
     _private: {
       buildAttendanceSummary,
       buildLearningPath,

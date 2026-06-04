@@ -91,6 +91,16 @@ parentStudentLinks/{parentUserId_studentId} {
 }
 ```
 
+### student account provisioning
+
+When a `parentStudentLinks` document is set to `status: 'active'`, the Cloud Function automatically provisions a Firebase Auth account for the student:
+
+- **Email format**: `{studentCode}@learningcare.ivs` (e.g., `ST001@learningcare.ivs`)
+- **Password**: Auto-generated 32-character random password (students must use password reset)
+- **Custom claims**: `learningCareRole: 'STUDENT'`, `role: 'STUDENT'`, `studentId`, `studentIds`
+- **Idempotent**: Safe to run multiple times; skips if account already exists
+- **Backfill script**: `node scripts/backfill-student-accounts.cjs` for existing active links
+
 ### voucher wallet
 
 ```ts
@@ -178,7 +188,9 @@ Recommended projectors:
 
 ```txt
 onParentStudentLinkActivated
+  parentStudentLinks -> provision student Firebase Auth account (studentCode@learningcare.ivs)
   parentStudentLinks -> families, familyStudentViews, custom claims
+  parentStudentLinks -> studentSelfViews (after provisioning)
 
 syncFamilyStudentView
   students + enrollments + classes + tuition + attendance summary + vouchers
