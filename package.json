@@ -12,8 +12,7 @@
     "build:learningcare": "vite build",
     "deploy:hosting": "firebase deploy --only hosting",
     "deploy:learningcare": "npm run build:learningcare && firebase deploy --only hosting",
-    "backfill:learningcare": "node scripts/backfill-learningcare-views.cjs",
-    "test:learningcare:rules": "firebase emulators:exec --only firestore \"node scripts/test-learningcare-rules.cjs\""
+    "test:learningcare:rules": "firebase --config ../centercare/firebase.json emulators:exec --only firestore \"node scripts/test-learningcare-rules.cjs\""
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.0.4",

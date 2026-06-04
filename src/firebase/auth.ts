@@ -9,11 +9,22 @@ import {
 } from 'firebase/auth';
 import { auth, googleProvider } from './client';
 import type { LearningCareRole } from '../types/learningcare';
+import { generateLearningCareStudentEmail } from '../utils/learningCareAccount';
 
 export const configureAuthPersistence = () => setPersistence(auth, browserLocalPersistence);
 
 export const signInLearningCareWithEmail = (email: string, password: string) =>
   signInWithEmailAndPassword(auth, email, password);
+
+export const signInLearningCareStudentWithCode = (
+  tenantCode: string,
+  studentCode: string,
+  password: string,
+) => signInWithEmailAndPassword(
+  auth,
+  generateLearningCareStudentEmail({ tenantCode, studentCode }),
+  password,
+);
 
 export const signInLearningCareWithGoogle = () => signInWithPopup(auth, googleProvider);
 

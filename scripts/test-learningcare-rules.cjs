@@ -14,8 +14,9 @@ const {
 } = require('firebase/firestore');
 
 const projectId = `learningcare-rules-${Date.now()}`;
-const rulesPath = path.join(__dirname, '..', 'firestore.rules');
-// Note: rulesPath resolves to learningcare/firestore.rules (the learningcare-only rules file)
+const centerCareRulesPath = path.resolve(__dirname, '..', '..', 'centercare', 'firestore.rules');
+const localRulesPath = path.resolve(__dirname, '..', 'firestore.rules');
+const rulesPath = fs.existsSync(centerCareRulesPath) ? centerCareRulesPath : localRulesPath;
 
 async function seed(db) {
   await Promise.all([

@@ -95,7 +95,7 @@ parentStudentLinks/{parentUserId_studentId} {
 
 When a `parentStudentLinks` document is set to `status: 'active'`, the Cloud Function automatically provisions a Firebase Auth account for the student:
 
-- **Email format**: `{studentCode}@learningcare.ivs` (e.g., `ST001@learningcare.ivs`)
+- **Email format**: `student.<tenantCodeOrTenantId>.<normalizedStudentCode>@learningcare.ivsacademy.edu.vn`
 - **Password**: Auto-generated 32-character random password (students must use password reset)
 - **Custom claims**: `learningCareRole: 'STUDENT'`, `role: 'STUDENT'`, `studentId`, `studentIds`
 - **Idempotent**: Safe to run multiple times; skips if account already exists
@@ -188,7 +188,7 @@ Recommended projectors:
 
 ```txt
 onParentStudentLinkActivated
-  parentStudentLinks -> provision student Firebase Auth account (studentCode@learningcare.ivs)
+  parentStudentLinks -> provision student Firebase Auth account (student.<tenantCodeOrTenantId>.<normalizedStudentCode>@learningcare.ivsacademy.edu.vn)
   parentStudentLinks -> families, familyStudentViews, custom claims
   parentStudentLinks -> studentSelfViews (after provisioning)
 
