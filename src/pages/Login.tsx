@@ -25,7 +25,6 @@ export function Login() {
   if (!loading && user && role === 'PARENT') {
     return <Navigate to="/parent/dashboard" replace />;
   }
-
   if (!loading && user && role === 'STUDENT') {
     return <Navigate to="/student/dashboard" replace />;
   }
@@ -42,7 +41,7 @@ export function Login() {
       }
       navigate((location.state as { from?: Location })?.from?.pathname ?? '/', { replace: true });
     } catch {
-      setError('Không thể đăng nhập. Vui lòng kiểm tra thông tin, mật khẩu hoặc quyền Parent/Student.');
+      setError('Không thể đăng nhập. Vui lòng kiểm tra thông tin, mật khẩu hoặc quyền truy cập.');
     } finally {
       setSubmitting(false);
     }
@@ -77,21 +76,26 @@ export function Login() {
 
       <section className="login-hero">
         <img src="/logo.png" alt="LearningCare Logo" className="login-logo" />
-        <span className="eyebrow">LearningCare by IVS</span>
-        <h1>Đồng hành cùng phụ huynh và học viên</h1>
-        <p>theo dõi lộ trình học, mục tiêu, điểm thưởng và ưu đãi học tập.</p>
+        <span className="hero-eyebrow">LearningCare by IVS</span>
+        <h1>Cổng theo dõi học tập dành cho Phụ huynh & Học viên</h1>
+        <p>
+          Theo dõi lộ trình học tập, lịch học, học phí, voucher và nhận thông báo từ trung tâm IVS Academy.
+        </p>
         <div className="hero-pills">
           <span>Lộ trình học</span>
           <span>Điểm danh</span>
           <span>Học phí</span>
           <span>Voucher</span>
+          <span>Thông báo</span>
         </div>
       </section>
 
       <form className="login-card" onSubmit={onSubmit} noValidate>
         <div className="login-card-header">
           <h2>Đăng nhập</h2>
-          <p className="login-subtitle">Cổng thông tin LearningCare</p>
+          <p className="login-subtitle">
+            Cổng thông tin LearningCare dành cho phụ huynh và học viên IVS
+          </p>
         </div>
 
         <div className="login-mode-toggle" role="tablist" aria-label="Loại tài khoản">
@@ -124,7 +128,8 @@ export function Login() {
                   autoComplete="organization"
                   value={tenantCode}
                   onChange={(e) => setTenantCode(e.target.value)}
-                  placeholder="longthanh"
+                  placeholder="Ví dụ: longthanh"
+                  required
                 />
               </label>
               <label>
@@ -133,7 +138,8 @@ export function Login() {
                   autoComplete="username"
                   value={studentCode}
                   onChange={(e) => setStudentCode(e.target.value)}
-                  placeholder="LC-LT-0001"
+                  placeholder="Ví dụ: LC-LT-0001"
+                  required
                 />
               </label>
             </>
@@ -146,6 +152,7 @@ export function Login() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="email@example.com"
+                required
               />
             </label>
           )}
@@ -157,7 +164,8 @@ export function Login() {
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Nhập mật khẩu"
+                required
               />
               <button
                 type="button"
@@ -211,7 +219,9 @@ export function Login() {
           </>
         )}
 
-        <p className="fine-print">Chỉ tài khoản có vai trò PARENT hoặc STUDENT được truy cập cổng này.</p>
+        <p className="fine-print">
+          Chỉ tài khoản có vai trò PARENT hoặc STUDENT được truy cập cổng LearningCare.
+        </p>
       </form>
     </main>
   );

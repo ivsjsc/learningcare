@@ -1,6 +1,6 @@
 import React from 'react';
 
-type MetricVariant = 'blue' | 'teal' | 'emerald' | 'amber';
+type MetricVariant = 'blue' | 'teal' | 'emerald' | 'amber' | 'rose' | 'info';
 
 interface MetricCardProps {
   label: string;
@@ -8,6 +8,7 @@ interface MetricCardProps {
   hint?: string;
   icon?: React.ReactNode;
   variant?: MetricVariant;
+  onClick?: () => void;
 }
 
 export function MetricCard({
@@ -16,9 +17,16 @@ export function MetricCard({
   hint,
   icon,
   variant = 'blue',
+  onClick,
 }: MetricCardProps) {
   return (
-    <article className="metric-card">
+    <article
+      className="metric-card"
+      onClick={onClick}
+      style={onClick ? { cursor: 'pointer' } : undefined}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+    >
       {icon && (
         <div className={`mc-icon mc-${variant}`}>{icon}</div>
       )}

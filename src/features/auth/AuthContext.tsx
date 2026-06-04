@@ -33,10 +33,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       setLoading(true);
-      void getLearningCareRole(currentUser).then((resolvedRole) => {
-        setRole(resolvedRole);
-        setLoading(false);
-      });
+      void getLearningCareRole(currentUser)
+        .then((resolvedRole) => {
+          setRole(resolvedRole);
+          setLoading(false);
+        })
+        .catch(() => {
+          setRole(null);
+          setLoading(false);
+        });
     });
   }, []);
 

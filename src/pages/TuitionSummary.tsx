@@ -1,15 +1,163 @@
 import React, { useEffect, useState } from 'react';
+import { CreditCard, AlertCircle, CheckCircle, Clock } from 'lucide-react';
+import { SparkPageHeader } from '../components/SparkPageHeader';
+import { SparkEmptyState } from '../components/SparkEmptyState';
+import { SparkSkeleton } from '../components/SparkSkeleton';
+import { ErrorBanner } from '../components/ErrorBanner';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
 import { getParentStudentViews } from '../services/familyDataService';
 import type { LinkedStudentSummary } from '../types/learningcare';
 
+const STATUS_LABEL: Record<string, string> = {
+  paid: 'Đã thanh toán',
+  unpaid: 'Chưa thanh toán',
+  partial: 'Thanh toán một phần',
+  overdue: 'Quá hạn',
+};
+
+const STATUS_BADGE: Record<string, string> = {
+  paid: 'spark-badge-green',
+  unpaid: 'spark-badge-amber',
+  partial: 'spark-badge-amber',
+  overdue: 'spark-badge-rose',
+};
+
+const STATUS_ICON: Record<string, typeof CheckCircle> = {
+  paid: CheckCircle,
+  unpaid: Clock,
+  partial: Clock,
+  overdue: AlertCircle,
+};
+
+function formatVND(amount: number): string {
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+}
+
 export function TuitionSummary() {
   const { user } = useLearningCareAuth();
   const [students, setStudents] = useState<LinkedStudentSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (user) void getParentStudentViews(user.uid).then(setStudents);
+    if (!user) return;
+    setLoading(true);
+    getParentStudentViews(user.uid)
+      .then(setStudents)
+      .catch(() => setError('Không thể tải thông tin học phí.'))
+      .finally(() => setLoading(false));
   }, [user]);
 
-  return <section className="page-stack"><div className="section-heading"><h2>Học phí</h2><p>Phụ huynh chỉ xem trạng thái tổng hợp, không query trực tiếp tuitionRecords.</p></div>{students.map((student) => <article className="list-card" key={student.studentId}><strong>{student.studentName}</strong><span>Trạng thái: {student.tuition?.status ?? 'Đang cập nhật'}</span><span>Còn phải đóng: {(student.tuition?.amountDue ?? 0).toLocaleString('vi-VN')}đ</span></article>)}</section>;
+  if (loading) {
+    return (
+      <section className="page-stack">
+        <SparkSkeleton type="page" />
+      </section>
+    );
+  }
+
+  const studentsWithTuition = students.filter((s) => s.tuition);
+
+  return (
+    <section className="page-stack">
+      <SparkPageHeader
+        eyebrow="Tài chính"
+        title="Học phí"
+        subtitle="Phụ huynh chỉ xem trạng thái tổng hợp, không truy cập trực tiếp dữ liệu thu phí."
+      />
+
+      {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}
+
+      {studentsWithTuition.length > 0 ? (
+        studentsWithTuition.map((student) => {
+          const tuition = student.tuition!;
+          const statusKey = tuition.status;
+          const StatusIcon = STATUS_ICON[statusKey] ?? Clock;
+          const isOverdue = statusKey === 'overdue';
+
+          return (
+            <article className="spark-tuition-card" key={student.studentId}>
+              <div className="tuition-header">
+                <div>
+                  <p style={{ fontWeight: 700, color: 'var(--c-text)', fontSize: '1rem' }}>
+                    {student.studentName}
+                  </p>
+                  <p style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)' }}>
+                    {student.studentCode}
+                  </p>
+                </div>
+                <span className={`spark-badge ${STATUS_BADGE[statusKey] ?? 'spark-badge-gray'}`}>
+                  <StatusIcon size={12} />
+                  {STATUS_LABEL[statusKey] ?? statusKey}
+                </span>
+              </div>
+
+              {tuition.amountDue > 0 && (
+                <p className="tuition-amount" style={{ color: isOverdue ? 'var(--c-danger)' : 'var(--c-text)' }}>
+                  {formatVND(tuition.amountDue)}
+                </p>
+              )}
+
+              <div className="tuition-detail" style={{ marginTop: 12 }}>
+                <div className="tuition-row">
+                  <span className="label">Trạng thái</span>
+                  <span className="value">{STATUS_LABEL[statusKey] ?? 'Đang cập nhật'}</span>
+                </div>
+                {tuition.dueDate && (
+                  <div className="tuition-row">
+                    <span className="label">Hạn thanh toán</span>
+                    <span className="value" style={{ color: isOverdue ? 'var(--c-danger)' : undefined }}>
+                      {tuition.dueDate}
+                    </span>
+                  </div>
+                )}
+                <div className="tuition-row">
+                  <span className="label">Số buổi còn lại</span>
+                  <span className="value">{student.remainingSessions} / {student.totalSessions}</span>
+                </div>
+              </div>
+
+              {/* Overdue warning */}
+              {isOverdue && (
+                <div className="spark-error-banner" style={{ marginTop: 12 }}>
+                  <AlertCircle size={16} className="error-icon" />
+                  <p>Học phí quá hạn. Vui lòng liên hệ trung tâm để thanh toán.</p>
+                </div>
+              )}
+
+              {/* Re-enrollment reminder */}
+              {student.renewal?.shouldRemind && (
+                <div style={{
+                  marginTop: 12,
+                  padding: '10px 14px',
+                  background: 'var(--c-warning-bg)',
+                  borderRadius: 'var(--r-sm)',
+                  border: '1px solid rgba(255,149,0,0.15)',
+                }}>
+                  <p style={{ fontSize: '0.82rem', color: '#92400e', fontWeight: 500 }}>
+                    Sắp hết buổi học — Vui lòng liên hệ trung tâm để tái ghi danh.
+                    {student.renewal.suggestedCourseName && (
+                      <> Gợi ý: <strong>{student.renewal.suggestedCourseName}</strong>.</>
+                    )}
+                  </p>
+                </div>
+              )}
+            </article>
+          );
+        })
+      ) : students.length > 0 ? (
+        <SparkEmptyState
+          icon={<CreditCard size={28} color="var(--c-primary)" />}
+          title="Chưa có thông tin học phí"
+          description="Thông tin học phí sẽ được cập nhật khi trung tâm ghi nhận."
+        />
+      ) : (
+        <SparkEmptyState
+          icon={<AlertCircle size={28} color="var(--c-primary)" />}
+          title="Chưa có học viên liên kết"
+          description="Vào Tài khoản để liên kết học viên với trung tâm."
+        />
+      )}
+    </section>
+  );
 }

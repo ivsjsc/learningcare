@@ -1,4 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { Users, GraduationCap } from 'lucide-react';
+import { SparkPageHeader } from '../components/SparkPageHeader';
+import { SparkEmptyState } from '../components/SparkEmptyState';
+import { SparkSkeleton } from '../components/SparkSkeleton';
+import { ErrorBanner } from '../components/ErrorBanner';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
 import { getParentStudentViews } from '../services/familyDataService';
 import type { LinkedStudentSummary } from '../types/learningcare';
@@ -6,22 +11,70 @@ import type { LinkedStudentSummary } from '../types/learningcare';
 export function ParentStudents() {
   const { user } = useLearningCareAuth();
   const [students, setStudents] = useState<LinkedStudentSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (user) {
-      void getParentStudentViews(user.uid).then(setStudents);
-    }
+    if (!user) return;
+    setLoading(true);
+    getParentStudentViews(user.uid)
+      .then(setStudents)
+      .catch(() => setError('Không thể tải danh sách học viên.'))
+      .finally(() => setLoading(false));
   }, [user]);
+
+  if (loading) {
+    return (
+      <section className="page-stack">
+        <SparkSkeleton type="page" />
+      </section>
+    );
+  }
 
   return (
     <section className="page-stack">
-      <div className="section-heading"><h2>Học viên liên kết</h2><p>Một phụ huynh có thể theo dõi nhiều học viên đã được trung tâm xác thực.</p></div>
-      {students.map((student) => (
-        <article className="list-card" key={student.studentId}>
-          <strong>{student.studentName}</strong>
-          <span>{student.studentCode} · {student.currentClassName ?? 'Đang cập nhật lớp'}</span>
+      <SparkPageHeader
+        eyebrow="Phụ huynh"
+        title="Học viên liên kết"
+        subtitle="Một phụ huynh có thể theo dõi nhiều học viên đã được trung tâm xác thực."
+      />
+
+      {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}
+
+      {students.length > 0 ? (
+        <article className="spark-list">
+          {students.map((student) => (
+            <div className="spark-list-item" key={student.studentId}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <p className="list-title">{student.studentName}</p>
+                  <p className="list-sub">
+                    {student.studentCode} · {student.currentClassName ?? 'Đang cập nhật lớp'}
+                  </p>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <p style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--c-text)' }}>
+                    {student.progressPercent}%
+                  </p>
+                  <p style={{ fontSize: '0.72rem', color: 'var(--c-text-muted)' }}>tiến độ</p>
+                </div>
+              </div>
+              {student.teacherName && (
+                <p className="list-sub" style={{ marginTop: 4 }}>
+                  GV: {student.teacherName}
+                  {student.courseName ? ` · ${student.courseName}` : ''}
+                </p>
+              )}
+            </div>
+          ))}
         </article>
-      ))}
+      ) : (
+        <SparkEmptyState
+          icon={<Users size={28} color="var(--c-primary)" />}
+          title="Chưa có học viên liên kết"
+          description="Vào Tài khoản để gửi yêu cầu liên kết bằng mã học viên."
+        />
+      )}
     </section>
   );
 }

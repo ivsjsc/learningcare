@@ -76,6 +76,20 @@ export interface FamilyNotification {
   read: boolean;
 }
 
+export interface ScheduleSession {
+  id: string;
+  sessionId: string;
+  className?: string;
+  subject?: string;
+  teacherName?: string;
+  roomName?: string;
+  startTime: string;
+  endTime?: string;
+  date?: string;
+  status?: 'scheduled' | 'completed' | 'cancelled' | 'no_show';
+  attendanceStatus?: 'present' | 'absent' | 'late' | 'excused';
+}
+
 export interface ParentStudentLinkRequest {
   studentCode: string;
   relationship: 'mother' | 'father' | 'guardian';

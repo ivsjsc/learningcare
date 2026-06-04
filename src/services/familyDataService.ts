@@ -16,6 +16,7 @@ import type {
   FamilyNotification,
   LinkedStudentSummary,
   ParentStudentLinkRequest,
+  ScheduleSession,
   StudentLearningPath,
   VoucherWalletItem,
 } from '../types/learningcare';
@@ -56,6 +57,12 @@ export async function getFamilyNotifications(userId: string): Promise<FamilyNoti
   const notificationsRef = collection(db, 'familyNotifications', userId, 'items');
   const snapshot = await getDocs(query(notificationsRef, orderBy('createdAt', 'desc'), limit(30)));
   return snapshot.docs.map((item) => asId(item.id, item.data() as Omit<FamilyNotification, 'id'>));
+}
+
+export async function getStudentSchedule(studentId: string): Promise<ScheduleSession[]> {
+  const sessionsRef = collection(db, 'studentScheduleViews', studentId, 'sessions');
+  const snapshot = await getDocs(query(sessionsRef, orderBy('startTime', 'desc'), limit(60)));
+  return snapshot.docs.map((item) => asId(item.id, item.data() as Omit<ScheduleSession, 'id'>));
 }
 
 export async function requestParentStudentLink(parentUserId: string, request: ParentStudentLinkRequest) {
