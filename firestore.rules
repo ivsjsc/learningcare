@@ -1,0 +1,228 @@
+// ╔══════════════════════════════════════════════════════════════════╗
+// ║  WARNING: This file is for LOCAL EMULATOR TESTING only.         ║
+// ║  DO NOT deploy from learningcare/.                              ║
+// ║  The authoritative rules live in centercare/firestore.rules     ║
+// ║  which contains BOTH centercare + learningcare rules.           ║
+// ╚══════════════════════════════════════════════════════════════════╝
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // LEARNINGCARE HELPER FUNCTIONS
+    // ═══════════════════════════════════════════════════════════════════════
+
+    // LearningCare uses scoped read models. Parent/Student claims are set by
+    // trusted backend code; view writes are performed by Cloud Functions/Admin SDK.
+    function hasLearningCareRole(role) {
+      return request.auth != null
+        && (request.auth.token.learningCareRole == role || request.auth.token.role == role);
+    }
+
+    function isLearningCareParent() {
+      return hasLearningCareRole('PARENT');
+    }
+
+    function isLearningCareStudent() {
+      return hasLearningCareRole('STUDENT');
+    }
+
+    function hasTokenStudentId(studentId) {
+      return request.auth != null
+        && (
+          request.auth.token.studentId == studentId
+          || (
+            request.auth.token.keys().hasAny(['studentIds'])
+            && request.auth.token.studentIds is list
+            && studentId in request.auth.token.studentIds
+          )
+        );
+    }
+
+    function canReadLearningCareFamily(familyId) {
+      return isLearningCareParent()
+        && (
+          familyId == request.auth.uid
+          || (
+            request.auth.token.keys().hasAny(['familyId'])
+            && request.auth.token.familyId == familyId
+          )
+          || (
+            request.auth.token.keys().hasAny(['familyIds'])
+            && request.auth.token.familyIds is list
+            && familyId in request.auth.token.familyIds
+          )
+        );
+    }
+
+    function canReadLearningCareStudent(studentId) {
+      return canReadLearningCareStudentInTenant(studentId, null);
+    }
+
+    function canReadLearningCareStudentInTenant(studentId, tenantId) {
+      return (
+        isLearningCareStudent()
+        && hasTokenStudentId(studentId)
+      ) || (
+        isLearningCareParent()
+        && (
+          exists(/databases/$(database)/documents/familyStudentViews/$(request.auth.uid)/students/$(studentId))
+          || (
+            request.auth.token.keys().hasAny(['familyId'])
+            && exists(/databases/$(database)/documents/familyStudentViews/$(request.auth.token.familyId)/students/$(studentId))
+          )
+          || (
+            exists(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId))
+            && get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.parentUserId == request.auth.uid
+            && (
+              get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.studentId == studentId
+              || get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.student_id == studentId
+            )
+            && get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.status == 'active'
+            && (
+              !(tenantId is string)
+              || !(get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.sourceTenantId is string)
+              || get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.sourceTenantId == tenantId
+            )
+          )
+        )
+      );
+    }
+
+    function hasActiveParentStudentLinkForFamily(familyId, studentId, tenantId) {
+      return isLearningCareParent()
+        && exists(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId))
+        && get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.parentUserId == request.auth.uid
+        && (
+          get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.studentId == studentId
+          || get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.student_id == studentId
+        )
+        && get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.status == 'active'
+        && (
+          get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.familyId == familyId
+          || get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.family_id == familyId
+          || get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.parentUserId == familyId
+        )
+        && (
+          !(tenantId is string)
+          || !(get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.sourceTenantId is string)
+          || get(/databases/$(database)/documents/parentStudentLinks/$(request.auth.uid + '_' + studentId)).data.sourceTenantId == tenantId
+        );
+    }
+
+    function isNonEmptyString(value) {
+      return value is string && value.size() > 0;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // LEARNINGCARE SCOPED READ MODELS
+    // These root collections are safe projections for learningcare.web.app.
+    // LearningCare must not read admin source collections directly.
+    // ═══════════════════════════════════════════════════════════════════════
+
+    match /families/{familyId} {
+      allow read: if canReadLearningCareFamily(familyId);
+      allow write: if false;
+    }
+
+    match /parentStudentLinks/{linkId} {
+      allow read: if (
+        isLearningCareParent()
+        && resource.data.parentUserId == request.auth.uid
+      ) || (
+        isLearningCareStudent()
+        && hasTokenStudentId(resource.data.studentId)
+      );
+      allow write: if false;
+    }
+
+    match /parentStudentLinkRequests/{requestId} {
+      allow read: if isLearningCareParent()
+        && resource.data.parentUserId == request.auth.uid;
+
+      allow create: if isLearningCareParent()
+        && request.resource.data.keys().hasOnly([
+          'parentUserId',
+          'studentCode',
+          'relationship',
+          'phoneLast4',
+          'status',
+          'source',
+          'createdAt'
+        ])
+        && request.resource.data.parentUserId == request.auth.uid
+        && isNonEmptyString(request.resource.data.studentCode)
+        && request.resource.data.relationship in ['mother', 'father', 'guardian']
+        && request.resource.data.phoneLast4 is string
+        && request.resource.data.phoneLast4.size() == 4
+        && request.resource.data.status == 'pending'
+        && request.resource.data.source == 'learningcare_web'
+        && request.resource.data.createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    match /familyStudentViews/{familyId}/students/{studentId} {
+      allow read: if canReadLearningCareFamily(familyId)
+        || hasActiveParentStudentLinkForFamily(
+          familyId,
+          studentId,
+          resource.data.keys().hasAny(['sourceTenantId']) ? resource.data.sourceTenantId : null
+        );
+      allow write: if false;
+    }
+
+    match /studentSelfViews/{studentUserId} {
+      allow read: if isLearningCareStudent()
+        && request.auth.uid == studentUserId;
+      allow write: if false;
+    }
+
+    match /studentLearningPaths/{studentId} {
+      allow read: if canReadLearningCareStudentInTenant(
+        studentId,
+        resource.data.keys().hasAny(['sourceTenantId']) ? resource.data.sourceTenantId : null
+      );
+      allow write: if false;
+    }
+
+    match /studentAttendanceSummaries/{studentId} {
+      allow read: if canReadLearningCareStudentInTenant(
+        studentId,
+        resource.data.keys().hasAny(['sourceTenantId']) ? resource.data.sourceTenantId : null
+      );
+      allow write: if false;
+    }
+
+    match /studentScheduleViews/{studentId}/sessions/{sessionId} {
+      allow read: if canReadLearningCareStudentInTenant(
+        studentId,
+        resource.data.keys().hasAny(['sourceTenantId']) ? resource.data.sourceTenantId : null
+      );
+      allow write: if false;
+    }
+
+    match /voucherWallets/{walletItemId} {
+      allow read: if (
+        isLearningCareParent()
+        && resource.data.ownerUserId == request.auth.uid
+        && canReadLearningCareStudentInTenant(
+          resource.data.studentId,
+          resource.data.keys().hasAny(['sourceTenantId']) ? resource.data.sourceTenantId : null
+        )
+      ) || (
+        isLearningCareStudent()
+        && resource.data.ownerUserId == request.auth.uid
+        && hasTokenStudentId(resource.data.studentId)
+      );
+      allow write: if false;
+    }
+
+    match /familyNotifications/{userId}/items/{notificationId} {
+      allow read: if request.auth != null
+        && request.auth.uid == userId
+        && (isLearningCareParent() || isLearningCareStudent());
+      allow write: if false;
+    }
+  }
+}
