@@ -29,9 +29,12 @@ export function PortalShell() {
   return (
     <div className="portal-shell">
       <header className="topbar">
-        <div>
-          <span className="eyebrow">LearningCare by IVS</span>
-          <h1>Đồng hành cùng phụ huynh và học viên</h1>
+        <div className="topbar-brand">
+          <img src="/logo.png" alt="LearningCare Logo" className="topbar-logo" />
+          <div>
+            <span className="eyebrow">LearningCare by IVS</span>
+            <h1>Đồng hành cùng phụ huynh và học viên</h1>
+          </div>
         </div>
         <button className="ghost-button" onClick={() => void signOutLearningCare()} type="button">
           <LogOut size={18} />

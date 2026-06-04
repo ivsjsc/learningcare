@@ -58,6 +58,7 @@ export function Login() {
   return (
     <main className="login-page">
       <section className="login-hero">
+        <img src="/logo.png" alt="LearningCare Logo" className="login-logo" />
         <span className="eyebrow">LearningCare by IVS</span>
         <h1>Đồng hành cùng phụ huynh và học viên</h1>
         <p>theo dõi lộ trình học, mục tiêu, điểm thưởng và ưu đãi học tập.</p>
@@ -67,6 +68,10 @@ export function Login() {
           <span>Học phí</span>
           <span>Voucher</span>
         </div>
+        <picture className="hero-banner">
+          <source media="(max-width: 768px)" srcSet="/mobile-banner.png" />
+          <img src="/desktop-banner.png" alt="LearningCare Banner" />
+        </picture>
       </section>
 
       <form className="login-card" onSubmit={onSubmit}>

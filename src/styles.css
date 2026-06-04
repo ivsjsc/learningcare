@@ -27,6 +27,9 @@ button, input, select { font: inherit; }
 .login-hero { color: white; background: rgba(15, 23, 42, 0.22); padding: 2rem; }
 .login-hero h1, .topbar h1, .section-heading h2 { margin: 0.25rem 0; }
 .login-hero p { font-size: 1.1rem; max-width: 38rem; }
+.login-logo { width: 80px; height: auto; margin-bottom: 1rem; }
+.hero-banner { margin-top: 1.5rem; }
+.hero-banner img { width: 100%; max-width: 100%; height: auto; border-radius: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); }
 .hero-pills { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .hero-pills span { border-radius: 999px; background: rgba(255,255,255,0.18); padding: 0.45rem 0.75rem; }
 .login-card, .settings-card { display: grid; gap: 1rem; padding: 1.25rem; }
@@ -42,6 +45,8 @@ button, input, select { font: inherit; }
 
 .portal-shell { min-height: 100vh; padding-bottom: 6rem; }
 .topbar { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: 1rem; background: rgba(239, 246, 255, 0.94); backdrop-filter: blur(12px); }
+.topbar-brand { display: flex; gap: 0.75rem; align-items: center; }
+.topbar-logo { width: 40px; height: auto; flex-shrink: 0; }
 .eyebrow { color: #2563eb; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.75rem; }
 .content-area { width: min(980px, 100%); margin: 0 auto; padding: 1rem; }
 .page-stack { display: grid; gap: 1rem; }
