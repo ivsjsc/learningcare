@@ -18,7 +18,9 @@ export function Login() {
   const [tenantCode, setTenantCode] = useState('');
   const [studentCode, setStudentCode] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   if (!loading && user && role === 'PARENT') {
     return <Navigate to="/parent/dashboard" replace />;
@@ -31,7 +33,7 @@ export function Login() {
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
-
+    setSubmitting(true);
     try {
       if (mode === 'student') {
         await signInLearningCareStudentWithCode(tenantCode, studentCode, password);
@@ -41,22 +43,38 @@ export function Login() {
       navigate((location.state as { from?: Location })?.from?.pathname ?? '/', { replace: true });
     } catch {
       setError('Không thể đăng nhập. Vui lòng kiểm tra thông tin, mật khẩu hoặc quyền Parent/Student.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const onGoogle = async () => {
     setError('');
-
+    setSubmitting(true);
     try {
       await signInLearningCareWithGoogle();
       navigate('/', { replace: true });
     } catch {
       setError('Không thể đăng nhập Google. Vui lòng thử lại hoặc liên hệ trung tâm.');
+    } finally {
+      setSubmitting(false);
     }
+  };
+
+  const switchMode = (next: LoginMode) => {
+    setMode(next);
+    setError('');
   };
 
   return (
     <main className="login-page">
+      <div className="login-background">
+        <picture>
+          <source media="(max-width: 768px)" srcSet="/mobile-banner.png" />
+          <img src="/desktop-banner.png" alt="" />
+        </picture>
+      </div>
+
       <section className="login-hero">
         <img src="/logo.png" alt="LearningCare Logo" className="login-logo" />
         <span className="eyebrow">LearningCare by IVS</span>
@@ -68,19 +86,19 @@ export function Login() {
           <span>Học phí</span>
           <span>Voucher</span>
         </div>
-        <picture className="hero-banner">
-          <source media="(max-width: 768px)" srcSet="/mobile-banner.png" />
-          <img src="/desktop-banner.png" alt="LearningCare Banner" />
-        </picture>
       </section>
 
-      <form className="login-card" onSubmit={onSubmit}>
-        <h2>Đăng nhập cổng LearningCare</h2>
-        <div className="login-mode-toggle" role="tablist" aria-label="Login type">
+      <form className="login-card" onSubmit={onSubmit} noValidate>
+        <div className="login-card-header">
+          <h2>Đăng nhập</h2>
+          <p className="login-subtitle">Cổng thông tin LearningCare</p>
+        </div>
+
+        <div className="login-mode-toggle" role="tablist" aria-label="Loại tài khoản">
           <button
             aria-selected={mode === 'parent'}
             className={mode === 'parent' ? 'active' : ''}
-            onClick={() => setMode('parent')}
+            onClick={() => switchMode('parent')}
             role="tab"
             type="button"
           >
@@ -89,54 +107,110 @@ export function Login() {
           <button
             aria-selected={mode === 'student'}
             className={mode === 'student' ? 'active' : ''}
-            onClick={() => setMode('student')}
+            onClick={() => switchMode('student')}
             role="tab"
             type="button"
           >
             Học viên
           </button>
         </div>
-        {mode === 'student' ? (
-          <>
+
+        <div className="login-fields">
+          {mode === 'student' ? (
+            <>
+              <label>
+                <span className="label-text">Mã trung tâm</span>
+                <input
+                  autoComplete="organization"
+                  value={tenantCode}
+                  onChange={(e) => setTenantCode(e.target.value)}
+                  placeholder="longthanh"
+                />
+              </label>
+              <label>
+                <span className="label-text">Mã học viên</span>
+                <input
+                  autoComplete="username"
+                  value={studentCode}
+                  onChange={(e) => setStudentCode(e.target.value)}
+                  placeholder="LC-LT-0001"
+                />
+              </label>
+            </>
+          ) : (
             <label>
-              Mã trung tâm
+              <span className="label-text">Email</span>
               <input
-                autoComplete="organization"
-                value={tenantCode}
-                onChange={(event) => setTenantCode(event.target.value)}
-                placeholder="longthanh"
+                autoComplete="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="email@example.com"
               />
             </label>
-            <label>
-              Mã học viên
-              <input
-                autoComplete="username"
-                value={studentCode}
-                onChange={(event) => setStudentCode(event.target.value)}
-                placeholder="LC-LT-0001"
-              />
-            </label>
-          </>
-        ) : (
+          )}
           <label>
-            Email
-            <input autoComplete="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+            <span className="label-text">Mật khẩu</span>
+            <div className="input-password">
+              <input
+                autoComplete="current-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              >
+                {showPassword ? (
+                  <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                    <line x1="1" y1="1" x2="23" y2="23" />
+                  </svg>
+                ) : (
+                  <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                )}
+              </button>
+            </div>
           </label>
+        </div>
+
+        {error && (
+          <div className="error-banner" role="alert">
+            <svg className="error-icon" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            <p>{error}</p>
+          </div>
         )}
-        <label>
-          Mật khẩu
-          <input
-            autoComplete="current-password"
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
-        {error ? <p className="error-text">{error}</p> : null}
-        <button className="primary-button" type="submit">Đăng nhập</button>
-        {mode === 'parent' ? (
-          <button className="secondary-button" onClick={onGoogle} type="button">Đăng nhập bằng Google</button>
-        ) : null}
+
+        <button className="primary-button" type="submit" disabled={submitting}>
+          {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
+        </button>
+
+        {mode === 'parent' && (
+          <>
+            <div className="login-divider"><span>hoặc</span></div>
+            <button className="google-button" onClick={onGoogle} type="button" disabled={submitting}>
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+              </svg>
+              Tiếp tục bằng Google
+            </button>
+          </>
+        )}
+
         <p className="fine-print">Chỉ tài khoản có vai trò PARENT hoặc STUDENT được truy cập cổng này.</p>
       </form>
     </main>
