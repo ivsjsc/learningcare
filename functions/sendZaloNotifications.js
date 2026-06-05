@@ -94,25 +94,40 @@ export const notifyAttendance = onDocumentCreated(
     }
 
     // Determine notification template based on status
+    // TODO: Replace with actual Zalo template IDs after approval
+    // For now, use education templates available in Zalo OA
     let templateId, templateData;
 
     if (data.status === 'present') {
-      templateId = 'ATTENDANCE_PRESENT'; // Replace with actual template ID from Zalo
+      // Use "Thông tin lớp học" or custom attendance template
+      templateId = process.env.ZALO_TEMPLATE_ATTENDANCE_PRESENT || 'THONG_TIN_LOP_HOC';
       templateData = {
         student_name: data.studentName,
         date: data.date,
         check_in_time: data.checkInTime || 'N/A',
         center_name: data.centerName,
+        message: `✅ ${data.studentName} đã điểm danh thành công!`,
+        teacher_name: data.teacherName || 'IVS Academy',
       };
     } else if (data.status === 'absent') {
-      templateId = 'ATTENDANCE_ABSENT';
+      // Use "Thông báo tạm nghỉ" or custom template
+      templateId = process.env.ZALO_TEMPLATE_ATTENDANCE_ABSENT || 'THONG_BAO_TAM_NGHI';
       templateData = {
         student_name: data.studentName,
         date: data.date,
         reason: data.reason || 'Không có lý do',
+        message: `⚠️ ${data.studentName} vắng học ngày ${data.date}`,
       };
     } else if (data.status === 'late') {
-      templateId = 'ATTENDANCE_LATE';
+      // Use "Thông tin lớp học" template
+      templateId = process.env.ZALO_TEMPLATE_ATTENDANCE_LATE || 'THONG_TIN_LOP_HOC';
+      templateData = {
+        student_name: data.studentName,
+        date: data.date,
+        time: data.checkInTime,
+        message: `⏰ ${data.studentName} đi học muộn, check-in lúc ${data.checkInTime}`,
+        center_name: data.centerName,
+      };
       templateData = {
         student_name: data.studentName,
         date: data.date,
@@ -150,13 +165,16 @@ export const notifyTuition = onDocumentCreated(
 
     if (!data.parentZaloId) return;
 
-    const templateId = 'TUITION_REMINDER';
+    const templateId = process.env.ZALO_TEMPLATE_TUITION || 'THONG_BAO_HOC_PHI';
     const templateData = {
       student_name: data.studentName,
       remaining_sessions: data.remainingSessions || 0,
       expiry_date: data.expiryDate || 'N/A',
       amount: data.amount || 0,
       status: data.status,
+      message: data.status === 'paid' 
+        ? `✅ Học phí đã được xác nhận!`
+        : `⚠️ Học phí sắp đến hạn thanh toán`,
     };
 
     try {
@@ -184,13 +202,14 @@ export const notifyScheduleReminder = onDocumentCreated(
 
     if (!data.parentZaloId) return;
 
-    const templateId = 'SCHEDULE_REMINDER';
+    const templateId = process.env.ZALO_TEMPLATE_SCHEDULE || 'THONG_TIN_LOP_HOC';
     const templateData = {
       student_name: data.studentName,
       class_name: data.className,
       date: data.date,
       time: data.startTime,
       teacher_name: data.teacherName,
+      message: `📚 Nhắc nhở: ${data.studentName} có lớp học ${data.className} vào ${data.date} lúc ${data.startTime}`,
     };
 
     try {
@@ -218,12 +237,19 @@ export const notifyAchievement = onDocumentCreated(
 
     if (!data.parentZaloId) return;
 
-    const templateId = 'ACHIEVEMENT_UNLOCKED';
+    const templateId = process.env.ZALO_TEMPLATE_ACHIEVEMENT || null; // Custom template needed
+    
+    if (!templateId) {
+      console.log('⏭️  Achievement template not configured, skipping');
+      return;
+    }
+    
     const templateData = {
       student_name: data.studentName,
       achievement_name: data.achievementName,
       description: data.description,
       earned_date: data.earnedDate,
+      message: `🎉 Chúc mừng ${data.studentName} đã đạt thành tích!`,
     };
 
     try {
