@@ -1,8 +1,55 @@
-import React from 'react';
-import { Trophy, Star, Gift, Users } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Trophy, Star, Calendar, CheckCircle } from 'lucide-react';
 import { SparkPageHeader } from '../components/SparkPageHeader';
+import { SparkSkeleton } from '../components/SparkSkeleton';
+import { SparkEmptyState } from '../components/SparkEmptyState';
+import { useLearningCareAuth } from '../features/auth/AuthContext';
+import { getStudentRewardPoints, getStudentSelfView, getParentStudentViews } from '../services/familyDataService';
+import type { StudentRewardPoints } from '../types/learningcare';
 
 export function Rewards() {
+  const { user, role } = useLearningCareAuth();
+  const [rewards, setRewards] = useState<StudentRewardPoints | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    setLoading(true);
+
+    const loadRewards = async () => {
+      try {
+        let studentId: string | null = null;
+        if (role === 'STUDENT') {
+          const view = await getStudentSelfView(user.uid);
+          studentId = view?.studentId || null;
+        } else {
+          // Parent — use first linked student (if any)
+          const views = await getParentStudentViews(user.uid);
+          studentId = views[0]?.studentId || null;
+        }
+        if (!studentId) {
+          setRewards(null);
+          return;
+        }
+        const data = await getStudentRewardPoints(studentId);
+        setRewards(data);
+      } catch {
+        setError('Không thể tải điểm thưởng. Vui lòng thử lại.');
+      }
+    };
+
+    loadRewards().finally(() => setLoading(false));
+  }, [user, role]);
+
+  if (loading) {
+    return (
+      <section className="page-stack">
+        <SparkSkeleton type="page" />
+      </section>
+    );
+  }
+
   return (
     <section className="page-stack">
       <SparkPageHeader
@@ -11,7 +58,9 @@ export function Rewards() {
         subtitle="Sổ điểm thưởng theo tài khoản và học viên."
       />
 
-      {/* Points overview — static placeholder for Phase 2 */}
+      {error && <div className="spark-card" style={{ color: 'var(--c-error)' }}>{error}</div>}
+
+      {/* Points overview */}
       <article className="spark-card" style={{ textAlign: 'center' }}>
         <div style={{
           width: 64, height: 64, borderRadius: '50%',
@@ -22,59 +71,90 @@ export function Rewards() {
           <Trophy size={28} color="var(--c-warning)" />
         </div>
         <p style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--c-text)', letterSpacing: '-0.02em' }}>
-          —
+          {rewards?.totalPoints ?? 0}
         </p>
         <p style={{ fontSize: '0.88rem', color: 'var(--c-text-muted)', marginTop: 4 }}>
           Điểm thưởng
         </p>
       </article>
 
-      {/* Feature cards */}
-      <div className="spark-metric-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
-        <div className="spark-achievement">
-          <div className="ach-icon" style={{ background: 'var(--c-warning-bg)' }}>
-            <Star size={24} color="var(--c-warning)" />
+      {/* Stats */}
+      {rewards && (
+        <div className="spark-metric-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+          <div className="spark-achievement">
+            <div className="ach-icon" style={{ background: 'var(--c-success-bg)' }}>
+              <CheckCircle size={20} color="var(--c-success)" />
+            </div>
+            <h4>{rewards.totalPresent}</h4>
+            <p>Đi học</p>
           </div>
-          <h4>Tích điểm</h4>
-          <p>Tích lũy điểm từ điểm danh và học tập</p>
-        </div>
-        <div className="spark-achievement">
-          <div className="ach-icon" style={{ background: 'var(--c-success-bg)' }}>
-            <Gift size={24} color="var(--c-success)" />
+          <div className="spark-achievement">
+            <div className="ach-icon" style={{ background: 'var(--c-warning-bg)' }}>
+              <Calendar size={20} color="var(--c-warning)" />
+            </div>
+            <h4>{rewards.totalLate}</h4>
+            <p>Đi trễ</p>
           </div>
-          <h4>Đổi quà</h4>
-          <p>Đổi điểm thành quà tặng hoặc ưu đãi</p>
-        </div>
-        <div className="spark-achievement">
-          <div className="ach-icon" style={{ background: 'var(--c-primary-bg)' }}>
-            <Users size={24} color="var(--c-primary)" />
+          <div className="spark-achievement">
+            <div className="ach-icon" style={{ background: 'var(--c-surface-3)' }}>
+              <Star size={20} color="var(--c-text-muted)" />
+            </div>
+            <h4>{rewards.totalAbsent}</h4>
+            <p>Vắng mặt</p>
           </div>
-          <h4>Giới thiệu</h4>
-          <p>Nhận thưởng khi giới thiệu học viên mới</p>
         </div>
-        <div className="spark-achievement">
-          <div className="ach-icon" style={{ background: 'var(--c-accent-bg)' }}>
-            <Trophy size={24} color="var(--c-accent)" />
-          </div>
-          <h4>Bảng xếp hạng</h4>
-          <p>So sánh tiến độ với bạn học</p>
-        </div>
-      </div>
+      )}
 
-      {/* Coming soon notice */}
-      <div className="spark-card" style={{
-        textAlign: 'center',
-        padding: '20px',
-        borderStyle: 'dashed',
-      }}>
-        <p style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--c-text)' }}>
-          Sắp ra mắt
-        </p>
-        <p style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)', marginTop: 4 }}>
-          Tính năng điểm thưởng và đổi quà đang được phát triển.
-          Tiếp tục học tốt nhé! 🌟
-        </p>
-      </div>
+      {/* Recent entries */}
+      {rewards && rewards.entries.length > 0 && (
+        <>
+          <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--c-text)', margin: '8px 0 4px' }}>
+            Lịch sử tích điểm ({rewards.entries.length} gần nhất)
+          </h3>
+          <div className="spark-card" style={{ padding: 0, overflow: 'hidden' }}>
+            {rewards.entries.slice(0, 20).map((entry, idx) => (
+              <div
+                key={idx}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '10px 16px',
+                  borderBottom: idx < Math.min(rewards.entries.length, 20) - 1
+                    ? '1px solid var(--c-border)' : 'none',
+                  fontSize: '0.85rem',
+                }}
+              >
+                <div>
+                  <span style={{ fontWeight: 600, color: 'var(--c-text)' }}>
+                    {entry.status === 'present' ? 'Đi học' : entry.status === 'late' ? 'Đi trễ' : 'Vắng mặt'}
+                  </span>
+                  {entry.date && (
+                    <span style={{ color: 'var(--c-text-muted)', marginLeft: 8, fontSize: '0.78rem' }}>
+                      {new Date(entry.date).toLocaleDateString('vi-VN')}
+                    </span>
+                  )}
+                </div>
+                <span style={{
+                  fontWeight: 700,
+                  color: entry.points > 0 ? 'var(--c-success)' : 'var(--c-error)',
+                }}>
+                  {entry.points > 0 ? '+' : ''}{entry.points}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* Empty state */}
+      {!rewards && !error && (
+        <SparkEmptyState
+          icon={<Trophy size={28} />}
+          title="Chưa có điểm thưởng"
+          description="Điểm thưởng sẽ được tích lũy khi bạn đi học đúng giờ."
+        />
+      )}
     </section>
   );
 }

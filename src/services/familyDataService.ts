@@ -61,14 +61,14 @@ export async function requestParentStudentLink(parentUserId: string, request: Pa
 
 export async function getStudentGoals(studentId: string): Promise<StudentGoal[]> {
   const goalsRef = collection(db, 'studentGoals', studentId, 'items');
-  const snapshot = await getDocs(query(goalsRef, orderBy('createdAt', 'desc'), limit(50)));
-  return snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as StudentGoal));
+  const snapshot = await getDocs(query(goalsRef, limit(50)));
+  return snapshot.docs.map((item) => item.data() as StudentGoal);
 }
 
 export async function getStudentBadges(studentId: string): Promise<StudentBadge[]> {
   const badgesRef = collection(db, 'studentBadges', studentId, 'items');
-  const snapshot = await getDocs(query(badgesRef, orderBy('earnedAt', 'desc'), limit(50)));
-  return snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as StudentBadge));
+  const snapshot = await getDocs(query(badgesRef, limit(50)));
+  return snapshot.docs.map((item) => item.data() as StudentBadge);
 }
 
 export async function getStudentRewardPoints(studentId: string): Promise<StudentRewardPoints | null> {

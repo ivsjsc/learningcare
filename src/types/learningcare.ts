@@ -156,51 +156,46 @@ export interface ParentStudentLinkRequest {
   phoneLast4: string;
 }
 
-// ─── Goals / Badges / Rewards (Phase 2 — real data) ───
+// ─── Goals / Badges / Rewards (real data from CenterCare projectors) ───
 
 export interface StudentGoal {
-  id: string;
+  goalId: string;
   studentId: string;
+  classId: string | null;
   title: string;
-  description?: string;
-  category: 'weekly' | 'monthly' | 'challenge' | 'progress';
-  status: 'active' | 'completed' | 'expired';
-  targetValue?: number;
-  currentValue?: number;
-  unit?: string;
-  teacherName?: string;
-  createdAt: string;
-  dueDate?: string;
-  completedAt?: string;
-  sourceTenantId?: string;
+  description: string | null;
+  score: number | null;
+  status: 'achieved' | 'in_progress' | 'not_started';
+  sourceTenantId: string;
+  createdAt: string | null;
+  updatedAt: string | null;
 }
 
 export interface StudentBadge {
-  id: string;
+  badgeId: string;
   studentId: string;
-  name: string;
-  description?: string;
-  icon?: string;
-  category: 'streak' | 'performance' | 'milestone' | 'special';
-  earnedAt: string;
-  teacherName?: string;
-  sourceTenantId?: string;
+  title: string;
+  description: string | null;
+  category: 'attendance' | 'milestone';
+  earned: boolean;
+  earnedAt: string | null;
+  sourceTenantId: string;
 }
 
 export interface StudentRewardPoints {
   studentId: string;
   totalPoints: number;
-  availablePoints: number;
-  lifetimeEarned: number;
-  history: RewardPointEntry[];
-  sourceTenantId?: string;
-  updatedAt?: string;
+  totalPresent: number;
+  totalLate: number;
+  totalAbsent: number;
+  entries: RewardPointEntry[];
+  sourceTenantId: string;
+  updatedAt: string;
 }
 
 export interface RewardPointEntry {
-  id: string;
+  date: string | null;
+  classId: string | null;
+  status: string;
   points: number;
-  type: 'earned' | 'redeemed';
-  reason: string;
-  date: string;
 }
