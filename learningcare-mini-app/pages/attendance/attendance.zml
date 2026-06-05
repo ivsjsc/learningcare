@@ -1,0 +1,92 @@
+<template>
+  <view class="attendance-container">
+    <!-- Header -->
+    <view class="header">
+      <text class="title">Điểm danh</text>
+      <text class="subtitle">Lịch sử chuyên cần</text>
+    </view>
+
+    <!-- Stats Summary -->
+    <view class="stats-card">
+      <view class="stat-item">
+        <text class="stat-value">{{attendance.totalSessions}}</text>
+        <text class="stat-label">Tổng số buổi</text>
+      </view>
+      <view class="stat-divider"></view>
+      <view class="stat-item">
+        <text class="stat-value attended">{{attendance.attendedSessions}}</text>
+        <text class="stat-label">Đã điểm danh</text>
+      </view>
+      <view class="stat-divider"></view>
+      <view class="stat-item">
+        <text class="stat-value absent">{{attendance.absentSessions}}</text>
+        <text class="stat-label">Vắng mặt</text>
+      </view>
+    </view>
+
+    <!-- Attendance Rate -->
+    <view class="rate-card">
+      <text class="rate-label">Tỷ lệ chuyên cần</text>
+      <view class="rate-bar">
+        <view class="rate-fill" style="width: {{attendance.attendanceRate}}%"></view>
+      </view>
+      <text class="rate-value">{{attendance.attendanceRate || 0}}%</text>
+    </view>
+
+    <!-- Filter tabs -->
+    <view class="tabs">
+      <view 
+        class="tab {{activeTab === 'all' ? 'active' : ''}}" 
+        bindtap="onTabChange" 
+        data-tab="all"
+      >
+        Tất cả
+      </view>
+      <view 
+        class="tab {{activeTab === 'attended' ? 'active' : ''}}" 
+        bindtap="onTabChange" 
+        data-tab="attended"
+      >
+        Có mặt
+      </view>
+      <view 
+        class="tab {{activeTab === 'absent' ? 'active' : ''}}" 
+        bindtap="onTabChange" 
+        data-tab="absent"
+      >
+        Vắng mặt
+      </view>
+    </view>
+
+    <!-- Attendance History -->
+    <view class="history-section">
+      <text class="section-title">Lịch sử điểm danh</text>
+      
+      <view class="history-list">
+        <view class="history-item" wx:for="{{filteredRecords}}" wx:key="id">
+          <view class="record-header">
+            <text class="record-date">{{item.date}}</text>
+            <view class="record-status {{item.status}}">
+              <text class="status-text">{{item.statusLabel}}</text>
+            </view>
+          </view>
+          
+          <view class="record-details">
+            <text class="record-time" wx:if="{{item.checkInTime}}">
+              Check-in: {{item.checkInTime}}
+            </text>
+            <text class="record-note" wx:if="{{item.note}}">
+              Ghi chú: {{item.note}}
+            </text>
+          </view>
+        </view>
+      </view>
+      
+      <!-- Empty State -->
+      <view class="empty-state" wx:if="{{filteredRecords.length === 0}}">
+        <text class="empty-icon">📅</text>
+        <text class="empty-text">Chưa có lịch sử điểm danh</text>
+      </view>
+    </view>
+  </view>
+</template>

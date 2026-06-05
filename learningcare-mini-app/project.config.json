@@ -1,0 +1,33 @@
+{
+  "appid": "1712776410811337542",
+  "type": "miniapp",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "postcss": true,
+    "minified": true
+  },
+  "compileType": "miniapp",
+  "libVersion": "latest",
+  "projectname": "learningcare-mini-app",
+  "description": "LearningCare Zalo Mini App",
+  "cloudfunctionRoot": "cloudfunctions/",
+  "miniprogramRoot": "./",
+  "condition": {
+    "search": {
+      "list": []
+    },
+    "conversation": {
+      "list": []
+    },
+    "plugin": {
+      "list": []
+    },
+    "game": {
+      "list": []
+    },
+    "miniprogram": {
+      "list": []
+    }
+  }
+}

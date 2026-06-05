@@ -1,0 +1,52 @@
+<template>
+  <view class="tuition-container">
+    <!-- Summary Card -->
+    <view class="summary-card">
+      <text class="summary-title">Tổng quan học phí</text>
+      <view class="summary-status {{tuition.paymentStatus.toLowerCase()}}">
+        <text class="status-text">{{tuition.paymentStatus || 'Không xác định'}}</text>
+      </view>
+    </view>
+
+    <!-- Payment Info -->
+    <view class="payment-info">
+      <text class="card-title">Thông tin thanh toán</text>
+      
+      <view class="info-row">
+        <text class="info-label">Số buổi còn lại</text>
+        <text class="info-value">{{tuition.remainingSessions || 0}}</text>
+      </view>
+      
+      <view class="info-row">
+        <text class="info-label">Ngày hết hạn</text>
+        <text class="info-value">{{tuition.expiryDate || '--'}}</text>
+      </view>
+      
+      <view class="info-row">
+        <text class="info-label">Số tiền còn lại</text>
+        <text class="info-value price">{{tuition.remainingAmount || 0}}đ</text>
+      </view>
+    </view>
+
+    <!-- Payment History -->
+    <view class="history-section">
+      <text class="card-title">Lịch sử thanh toán</text>
+      
+      <view class="history-list">
+        <view class="history-item" wx:for="{{tuition.paymentHistory}}" wx:key="id">
+          <view class="history-header">
+            <text class="history-date">{{item.date}}</text>
+            <text class="history-amount {{item.type === 'refund' ? 'negative' : 'positive'}}">
+              {{item.type === 'refund' ? '-' : '+'}}{{item.amount}}đ
+            </text>
+          </view>
+          <text class="history-description">{{item.description}}</text>
+        </view>
+      </view>
+      
+      <view class="empty-history" wx:if="{{!tuition.paymentHistory || tuition.paymentHistory.length === 0}}">
+        <text class="empty-text">Chưa có lịch sử thanh toán</text>
+      </view>
+    </view>
+  </view>
+</template>

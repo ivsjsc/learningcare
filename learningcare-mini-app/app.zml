@@ -1,0 +1,4 @@
+<view class="app-container">
+  <!-- Content will be rendered here -->
+  <slot />
+</view>

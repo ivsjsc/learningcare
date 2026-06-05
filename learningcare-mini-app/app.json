@@ -1,0 +1,48 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/notifications/notifications",
+    "pages/dashboard/dashboard",
+    "pages/tuition/tuition",
+    "pages/attendance/attendance",
+    "pages/learning-path/learning-path"
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#0071e3",
+    "navigationBarTitleText": "LearningCare by IVS",
+    "navigationBarTextStyle": "white",
+    "enablePullDownRefresh": false
+  },
+  "tabBar": {
+    "color": "#6e6e73",
+    "selectedColor": "#0071e3",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "Trang chủ",
+        "iconPath": "images/home.png",
+        "selectedIconPath": "images/home-active.png"
+      },
+      {
+        "pagePath": "pages/notifications/notifications",
+        "text": "Thông báo",
+        "iconPath": "images/bell.png",
+        "selectedIconPath": "images/bell-active.png"
+      },
+      {
+        "pagePath": "pages/dashboard/dashboard",
+        "text": "Tổng quan",
+        "iconPath": "images/dashboard.png",
+        "selectedIconPath": "images/dashboard-active.png"
+      }
+    ]
+  },
+  "networkTimeout": {
+    "request": 10000,
+    "downloadFile": 10000
+  },
+  "debug": false
+}

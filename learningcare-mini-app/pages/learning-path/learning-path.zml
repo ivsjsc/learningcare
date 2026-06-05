@@ -1,0 +1,93 @@
+<template>
+  <view class="learning-path-container">
+    <!-- Header -->
+    <view class="header">
+      <text class="title">Lộ trình học</text>
+      <text class="subtitle">Tiến độ học tập</text>
+    </view>
+
+    <!-- Current Progress -->
+    <view class="progress-card">
+      <view class="progress-header">
+        <text class="level-label">Cấp độ hiện tại</text>
+        <text class="level-name">{{learningPath.currentLevel}}</text>
+      </view>
+      
+      <view class="progress-bar">
+        <view class="progress-fill" style="width: {{learningPath.levelProgress}}%"></view>
+      </view>
+      
+      <view class="progress-stats">
+        <text class="progress-text">{{learningPath.levelProgress || 0}}%</text>
+        <text class="lessons-count">{{learningPath.completedLessons}}/{{learningPath.totalLessons}} bài</text>
+      </view>
+    </view>
+
+    <!-- Milestones -->
+    <view class="milestones-section">
+      <text class="section-title">Mốc tiến độ</text>
+      
+      <view class="milestone-list">
+        <view 
+          class="milestone-item {{item.completed ? 'completed' : ''}} {{item.current ? 'current' : ''}}" 
+          wx:for="{{learningPath.milestones}}" 
+          wx:key="id"
+        >
+          <view class="milestone-marker">
+            <text class="marker-icon">{{item.completed ? '✓' : item.current ? '●' : '○'}}</text>
+          </view>
+          
+          <view class="milestone-content">
+            <text class="milestone-title">{{item.title}}</text>
+            <text class="milestone-description">{{item.description}}</text>
+            <text class="milestone-progress" wx:if="{{item.completedLessons}}">
+              {{item.completedLessons}}/{{item.totalLessons}} bài
+            </text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- Current Lessons -->
+    <view class="lessons-section">
+      <text class="section-title">Bài học hiện tại</text>
+      
+      <view class="lesson-list">
+        <view class="lesson-item" wx:for="{{learningPath.currentLessons}}" wx:key="id">
+          <view class="lesson-status {{item.completed ? 'completed' : item.inProgress ? 'in-progress' : 'pending'}}">
+            <text class="status-icon">{{item.completed ? '✓' : item.inProgress ? '▶' : '○'}}</text>
+          </view>
+          
+          <view class="lesson-content">
+            <text class="lesson-title">{{item.title}}</text>
+            <text class="lesson-duration">{{item.duration}} phút</text>
+          </view>
+          
+          <button 
+            class="lesson-btn" 
+            wx:if="{{!item.completed}}"
+            bindtap="onLessonTap" 
+            data-id="{{item.id}}"
+          >
+            {{item.inProgress ? 'Tiếp tục' : 'Bắt đầu'}}
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- Recommendations -->
+    <view class="recommendations-section" wx:if="{{learningPath.recommendations.length > 0}}">
+      <text class="section-title">Gợi ý</text>
+      
+      <view class="recommendation-list">
+        <view class="recommendation-item" wx:for="{{learningPath.recommendations}}" wx:key="id">
+          <text class="recommendation-icon">{{item.icon}}</text>
+          <view class="recommendation-content">
+            <text class="recommendation-title">{{item.title}}</text>
+            <text class="recommendation-text">{{item.description}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>

@@ -1,0 +1,92 @@
+<template>
+  <view class="home-container">
+    <!-- Header -->
+    <view class="header">
+      <view class="header-content">
+        <view class="avatar">
+          <text class="avatar-text">{{studentNameInitial}}</text>
+        </view>
+        <view class="welcome">
+          <text class="greeting">Xin chào,</text>
+          <text class="parent-name">{{parentName || 'Phụ huynh'}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- Student Selector -->
+    <view class="student-selector" wx:if="{{students.length > 1}}">
+      <picker bindchange="onStudentChange" value="{{selectedStudentIndex}}" range="{{students}}" range-key="name">
+        <view class="picker-content">
+          <text class="student-name">{{students[selectedStudentIndex].name}}</text>
+          <text class="picker-arrow">▼</text>
+        </view>
+      </picker>
+    </view>
+
+    <!-- Stats Grid -->
+    <view class="stats-grid">
+      <view class="stat-card" bindtap="goToDashboard">
+        <view class="stat-icon">🎓</view>
+        <text class="stat-value">{{student.remainingSessions || 0}}</text>
+        <text class="stat-label">Buổi học còn lại</text>
+      </view>
+      
+      <view class="stat-card" bindtap="goToTuition">
+        <view class="stat-icon">💰</view>
+        <text class="stat-value">{{student.tuitionStatus || '--'}}</text>
+        <text class="stat-label">Trạng thái học phí</text>
+      </view>
+    </view>
+
+    <!-- Quick Actions -->
+    <view class="quick-actions">
+      <text class="section-title">Truy cập nhanh</text>
+      
+      <view class="action-list">
+        <view class="action-item" bindtap="goToAttendance">
+          <view class="action-icon">📅</view>
+          <text class="action-text">Điểm danh</text>
+          <view class="action-badge" wx:if="{{today.attended}}">
+            <text class="badge-text">Đã check-in</text>
+          </view>
+        </view>
+        
+        <view class="action-item" bindtap="goToLearningPath">
+          <view class="action-icon">📚</view>
+          <text class="action-text">Lộ trình học</text>
+          <text class="action-subtitle">{{currentLesson || 'Chưa có bài học'}}</text>
+        </view>
+        
+        <view class="action-item" bindtap="goToSchedule">
+          <view class="action-icon">⏰</view>
+          <text class="action-text">Lịch học</text>
+          <text class="action-subtitle">{{nextClass || 'Chưa có lịch'}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- Recent Notifications -->
+    <view class="notif-section" bindtap="goToNotifications">
+      <view class="section-header">
+        <text class="section-title">Thông báo gần đây</text>
+        <view class="badge" wx:if="{{unreadCount > 0}}">
+          <text class="badge-text">{{unreadCount > 9 ? '9+' : unreadCount}}</text>
+        </view>
+      </view>
+      
+      <view class="notif-list" wx:if="{{recentNotifications.length > 0}}">
+        <view class="notif-item" wx:for="{{recentNotifications}}" wx:key="id">
+          <view class="notif-dot" wx:if="{{!item.read}}"></view>
+          <view class="notif-content">
+            <text class="notif-title">{{item.title}}</text>
+            <text class="notif-time">{{item.timeAgo}}</text>
+          </view>
+        </view>
+      </view>
+      
+      <view class="empty-notif" wx:else>
+        <text class="empty-text">Không có thông báo mới</text>
+      </view>
+    </view>
+  </view>
+</template>

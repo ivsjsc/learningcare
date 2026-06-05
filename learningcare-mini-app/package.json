@@ -1,0 +1,25 @@
+{
+  "name": "learningcare-mini-app",
+  "version": "1.0.0",
+  "description": "LearningCare Zalo Mini App - Parent Portal for Student Management",
+  "main": "app.js",
+  "scripts": {
+    "dev": "echo 'Open Zalo Developer Console and upload files manually'",
+    "build": "echo 'No build needed - upload files directly to Zalo'",
+    "preview": "echo 'Preview via Zalo Mini App Simulator'",
+    "deploy": "echo 'Deploy via Zalo Developer Console'"
+  },
+  "dependencies": {
+    "@zalo-mini-app/api": "^1.0.0"
+  },
+  "devDependencies": {},
+  "keywords": [
+    "zalo",
+    "mini-app",
+    "learningcare",
+    "education",
+    "student-management"
+  ],
+  "author": "IVS Team",
+  "license": "ISC"
+}

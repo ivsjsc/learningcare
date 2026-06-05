@@ -1,0 +1,71 @@
+<template>
+  <view class="notifications-container">
+    <view class="header">
+      <text class="title">Thông báo</text>
+      <view class="badge" wx:if="{{unreadCount > 0}}">
+        <text class="badge-text">{{unreadCount > 99 ? '99+' : unreadCount}}</text>
+      </view>
+    </view>
+
+    <!-- Filter tabs -->
+    <view class="tabs">
+      <view 
+        class="tab {{activeTab === 'all' ? 'active' : ''}}" 
+        bindtap="onTabChange" 
+        data-tab="all"
+      >
+        Tất cả
+      </view>
+      <view 
+        class="tab {{activeTab === 'unread' ? 'active' : ''}}" 
+        bindtap="onTabChange" 
+        data-tab="unread"
+      >
+        Chưa đọc
+      </view>
+      <view 
+        class="tab {{activeTab === 'tuition' ? 'active' : ''}}" 
+        bindtap="onTabChange" 
+        data-tab="tuition"
+      >
+        Học phí
+      </view>
+    </view>
+
+    <!-- Notification list -->
+    <scroll-view class="notif-list" scroll-y>
+      <view class="notif-item" wx:for="{{filteredNotifications}}" wx:key="id" bindtap="onNotifTap" data-id="{{item.id}}">
+        <view class="notif-header">
+          <view class="notif-icon">{{item.icon}}</view>
+          <view class="notif-meta">
+            <text class="notif-title">{{item.title}}</text>
+            <text class="notif-time">{{item.timeAgo}}</text>
+          </view>
+          <view class="unread-dot" wx:if="{{!item.read}}"></view>
+        </view>
+        
+        <text class="notif-message" wx:if="{{item.message}}">{{item.message}}</text>
+        
+        <view class="notif-actions" wx:if="{{item.actions.length > 0}}">
+          <button 
+            class="action-btn" 
+            wx:for="{{item.actions}}" 
+            wx:key="index"
+            wx:for-item="action"
+            bindtap="onActionTap"
+            data-action="{{action}}"
+            data-notif-id="{{item.id}}"
+          >
+            {{action.label}}
+          </button>
+        </view>
+      </view>
+
+      <!-- Empty state -->
+      <view class="empty-state" wx:if="{{filteredNotifications.length === 0}}">
+        <text class="empty-icon">🔔</text>
+        <text class="empty-text">Không có thông báo</text>
+      </view>
+    </scroll-view>
+  </view>
+</template>

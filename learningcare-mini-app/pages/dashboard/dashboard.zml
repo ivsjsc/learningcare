@@ -1,0 +1,66 @@
+<template>
+  <view class="dashboard-container">
+    <!-- Student Info Card -->
+    <view class="student-card">
+      <view class="student-header">
+        <view class="avatar">
+          <text class="avatar-text">{{studentNameInitial}}</text>
+        </view>
+        <view class="student-info">
+          <text class="student-name">{{student.name}}</text>
+          <text class="student-class">{{student.class}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- Metrics Grid -->
+    <view class="metrics-grid">
+      <view class="metric-card">
+        <text class="metric-value">{{student.remainingSessions}}</text>
+        <text class="metric-label">Buổi còn lại</text>
+      </view>
+      
+      <view class="metric-card">
+        <text class="metric-value">{{student.totalSessions}}</text>
+        <text class="metric-label">Tổng số buổi</text>
+      </view>
+      
+      <view class="metric-card">
+        <text class="metric-value">{{student.attendedSessions}}</text>
+        <text class="metric-label">Đã học</text>
+      </view>
+      
+      <view class="metric-card">
+        <text class="metric-value">{{student.progressPercent}}%</text>
+        <text class="metric-label">Tiến độ</text>
+      </view>
+    </view>
+
+    <!-- Current Level -->
+    <view class="level-card">
+      <text class="card-title">Cấp độ hiện tại</text>
+      <view class="level-info">
+        <text class="level-name">{{student.currentLevel || 'Chưa xác định'}}</text>
+        <text class="level-progress">{{student.levelProgress || 0}}%</text>
+      </view>
+      <view class="progress-bar">
+        <view class="progress-fill" style="width: {{student.levelProgress || 0}}%"></view>
+      </view>
+    </view>
+
+    <!-- Recent Activity -->
+    <view class="activity-section">
+      <text class="card-title">Hoạt động gần đây</text>
+      
+      <view class="activity-list">
+        <view class="activity-item" wx:for="{{recentActivity}}" wx:key="id">
+          <view class="activity-icon">{{item.icon}}</view>
+          <view class="activity-content">
+            <text class="activity-title">{{item.title}}</text>
+            <text class="activity-time">{{item.timeAgo}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</template>

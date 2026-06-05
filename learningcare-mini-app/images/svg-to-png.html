@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Convert SVG to PNG</title>
+  <style>
+    body { font-family: Arial; padding: 20px; }
+    .preview { display: flex; gap: 20px; flex-wrap: wrap; margin: 20px 0; }
+    .icon-preview { text-align: center; }
+    .icon-preview canvas { border: 1px solid #ddd; margin-bottom: 8px; }
+    button { padding: 10px 20px; background: #0071e3; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; }
+    button:hover { background: #005bb5; }
+    .download-all { margin-top: 20px; padding: 15px 30px; font-size: 18px; }
+  </style>
+</head>
+<body>
+  <h1> Convert SVG to PNG for Zalo Mini App</h1>
+  <p>Click button below to download all PNG icons:</p>
+  
+  <button class="download-all" onclick="downloadAll()"> Download All PNG Icons</button>
+  
+  <div class="preview" id="preview"></div>
+
+  <script>
+    const icons = [
+      { id: 'home', path: 'M24 4L2 22h6v20h12V30h8v12h12V22h6L24 4z', color: '#6e6e73' },
+      { id: 'home-active', path: 'M24 4L2 22h6v20h12V30h8v12h12V22h6L24 4z', color: '#0071e3' },
+      { id: 'bell', path: 'M24 4C14.06 4 6 12.06 6 22c0 6.66 3.58 12.46 8.88 15.7L14 44l5.06-4.28C20.58 40.18 22.24 40.5 24 40.5s3.42-.32 4.94-.78L34 44l-.88-6.3C38.42 34.46 42 28.66 42 22 42 12.06 33.94 4 24 4z', color: '#6e6e73', circles: [{cx:16,cy:22,r:3},{cx:24,cy:22,r:3},{cx:32,cy:22,r:3}] },
+      { id: 'bell-active', path: 'M24 4C14.06 4 6 12.06 6 22c0 6.66 3.58 12.46 8.88 15.7L14 44l5.06-4.28C20.58 40.18 22.24 40.5 24 40.5s3.42-.32 4.94-.78L34 44l-.88-6.3C38.42 34.46 42 28.66 42 22 42 12.06 33.94 4 24 4z', color: '#0071e3', circles: [{cx:16,cy:22,r:3},{cx:24,cy:22,r:3},{cx:32,cy:22,r:3}] },
+      { id: 'dashboard', path: 'M6 6h36v8H6V6zm0 14h18v28H6V20zm24 0h12v28H30V20zM12 10h4v4h-4v-4z', color: '#6e6e73' },
+      { id: 'dashboard-active', path: 'M6 6h36v8H6V6zm0 14h18v28H6V20zm24 0h12v28H30V20zM12 10h4v4h-4v-4z', color: '#0071e3' },
+    ];
+
+    function createSVG(icon) {
+      let circles = '';
+      if (icon.circles) {
+        circles = icon.circles.map(c => `<circle fill="${icon.color}" cx="${c.cx}" cy="${c.cy}" r="${c.r}"/>`).join('');
+      }
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+        <path fill="${icon.color}" d="${icon.path}"/>
+        ${circles}
+      </svg>`;
+    }
+
+    function svgToDataUrl(svg) {
+      return 'data:image/svg+xml;base64,' + btoa(svg);
+    }
+
+    function convertToPNG(svgDataUrl, callback) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 48;
+      canvas.height = 48;
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, 48, 48);
+        callback(canvas.toDataURL('image/png'));
+      };
+      img.src = svgDataUrl;
+    }
+
+    function downloadPNG(dataUrl, filename) {
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function downloadAll() {
+      let count = 0;
+      icons.forEach(icon => {
+        const svg = createSVG(icon);
+        const dataUrl = svgToDataUrl(svg);
+        convertToPNG(dataUrl, (pngDataUrl) => {
+          downloadPNG(pngDataUrl, `${icon.id}.png`);
+          count++;
+          if (count === icons.length) {
+            alert('All icons downloaded! Copy PNG files to images/ folder');
+          }
+        });
+      });
+    }
+
+    // Preview
+    const previewDiv = document.getElementById('preview');
+    icons.forEach(icon => {
+      const svg = createSVG(icon);
+      const div = document.createElement('div');
+      div.className = 'icon-preview';
+      div.innerHTML = `
+        <canvas width="48" height="48" id="canvas-${icon.id}"></canvas>
+        <div>${icon.id}</div>
+      `;
+      previewDiv.appendChild(div);
+
+      const canvas = document.getElementById(`canvas-${icon.id}`);
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      img.onload = () => ctx.drawImage(img, 0, 0, 48, 48);
+      img.src = svgToDataUrl(svg);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LearningCare Mini App - Dev Preview</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      padding: 20px;
+    }
+    
+    .container {
+      max-width: 400px;
+      margin: 0 auto;
+    }
+    
+    .header {
+      background: linear-gradient(135deg, #0071e3 0%, #005bb5 100%);
+      border-radius: 20px;
+      padding: 24px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    
+    .header h1 {
+      color: white;
+      font-size: 24px;
+      margin-bottom: 8px;
+    }
+    
+    .header p {
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 14px;
+    }
+    
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+    
+    .card h2 {
+      font-size: 18px;
+      margin-bottom: 12px;
+      color: #0071e3;
+    }
+    
+    .file-list {
+      list-style: none;
+    }
+    
+    .file-list li {
+      padding: 12px;
+      border-bottom: 1px solid #f5f5f7;
+      font-size: 14px;
+    }
+    
+    .file-list li:last-child {
+      border-bottom: none;
+    }
+    
+    .file-name {
+      font-weight: 600;
+      color: #1d1d1f;
+    }
+    
+    .file-desc {
+      color: #86868b;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+    
+    .badge {
+      display: inline-block;
+      background: #34c759;
+      color: white;
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    
+    .next-steps {
+      background: #f0f8ff;
+      border-left: 4px solid #0071e3;
+      padding: 16px;
+      border-radius: 0 12px 12px 0;
+    }
+    
+    .next-steps h3 {
+      color: #0071e3;
+      margin-bottom: 12px;
+    }
+    
+    .next-steps ol {
+      padding-left: 20px;
+    }
+    
+    .next-steps li {
+      margin-bottom: 8px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    
+    .next-steps a {
+      color: #0071e3;
+      text-decoration: none;
+    }
+    
+    .next-steps a:hover {
+      text-decoration: underline;
+    }
+    
+    code {
+      background: #e8e8e8;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-family: 'Courier New', monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🎓 LearningCare</h1>
+      <p>Zalo Mini App - Parent Portal</p>
+      <div style="margin-top: 12px;">
+        <span class="badge">Dev Mode</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📁 Project Structure</h2>
+      <ul class="file-list">
+        <li>
+          <div class="file-name">app.js</div>
+          <div class="file-desc">App entry point & global state management</div>
+        </li>
+        <li>
+          <div class="file-name">app.json</div>
+          <div class="file-desc">App configuration (pages, tabBar, window)</div>
+        </li>
+        <li>
+          <div class="file-name">app.zml</div>
+          <div class="file-desc">Root template (Zalo Markup Language)</div>
+        </li>
+        <li>
+          <div class="file-name">app.zss</div>
+          <div class="file-desc">Global styles (Zalo Style Sheets)</div>
+        </li>
+        <li>
+          <div class="file-name">pages/index/</div>
+          <div class="file-desc">Home page - Stats, quick actions, notifications</div>
+        </li>
+        <li>
+          <div class="file-name">pages/notifications/</div>
+          <div class="file-desc">Notifications page - Filter tabs, mark as read</div>
+        </li>
+        <li>
+          <div class="file-name">pages/dashboard/</div>
+          <div class="file-desc">Student dashboard - Metrics, progress</div>
+        </li>
+        <li>
+          <div class="file-name">pages/tuition/</div>
+          <div class="file-desc">Tuition management - Payment status</div>
+        </li>
+        <li>
+          <div class="file-name">utils/api.js</div>
+          <div class="file-desc">API client for Cloud Functions</div>
+        </li>
+      </ul>
+    </div>
+
+    <div class="card next-steps">
+      <h3>🚀 Next Steps</h3>
+      <ol>
+        <li>
+          <strong>Upload to Zalo:</strong>
+          <br>
+          Go to <a href="https://developers.zalo.me" target="_blank">developers.zalo.me</a>
+          <br>
+          Select your app → Mini App → Upload files
+        </li>
+        <li>
+          <strong>Preview:</strong>
+          <br>
+          Use Zalo Mini App Simulator in Developer Console
+        </li>
+        <li>
+          <strong>Test:</strong>
+          <br>
+          Scan QR code with Zalo app on your phone
+        </li>
+        <li>
+          <strong>Deploy:</strong>
+          <br>
+          Submit for review in Developer Console
+        </li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>🔗 Useful Links</h2>
+      <ul class="file-list">
+        <li>
+          <a href="https://developers.zalo.me" target="_blank">
+            Zalo Developer Console
+          </a>
+        </li>
+        <li>
+          <a href="https://developers.zalo.me/docs/mini-app" target="_blank">
+            Zalo Mini App Documentation
+          </a>
+        </li>
+        <li>
+          <a href="https://developers.zalo.me/tools/simulator" target="_blank">
+            Mini App Simulator
+          </a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>
