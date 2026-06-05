@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Users, GraduationCap } from 'lucide-react';
+import { Users, GraduationCap, BookOpen } from 'lucide-react';
 import { SparkPageHeader } from '../components/SparkPageHeader';
 import { SparkEmptyState } from '../components/SparkEmptyState';
 import { SparkSkeleton } from '../components/SparkSkeleton';
@@ -45,26 +45,44 @@ export function ParentStudents() {
         <article className="spark-list">
           {students.map((student) => (
             <div className="spark-list-item" key={student.studentId}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <p className="list-title">{student.studentName}</p>
+              <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+                <div style={{
+                  width: 44, height: 44, borderRadius: '50%',
+                  background: 'var(--grad-primary)',
+                  display: 'grid', placeItems: 'center', flexShrink: 0,
+                }}>
+                  <GraduationCap size={20} color="white" />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div className="spark-list-item-row">
+                    <span className="list-title">{student.studentName}</span>
+                    <div style={{ textAlign: 'right' }}>
+                      <p style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--c-primary)' }}>
+                        {student.progressPercent ?? 0}%
+                      </p>
+                      <p style={{ fontSize: '0.72rem', color: 'var(--c-text-muted)' }}>tiến độ</p>
+                    </div>
+                  </div>
                   <p className="list-sub">
                     {student.studentCode} · {student.currentClassName ?? 'Đang cập nhật lớp'}
                   </p>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <p style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--c-text)' }}>
-                    {student.progressPercent}%
-                  </p>
-                  <p style={{ fontSize: '0.72rem', color: 'var(--c-text-muted)' }}>tiến độ</p>
+                  {student.teacherName && (
+                    <p className="list-sub" style={{ marginTop: 4 }}>
+                      GV: {student.teacherName}
+                      {student.courseName ? ` · ${student.courseName}` : ''}
+                    </p>
+                  )}
                 </div>
               </div>
-              {student.teacherName && (
-                <p className="list-sub" style={{ marginTop: 4 }}>
-                  GV: {student.teacherName}
-                  {student.courseName ? ` · ${student.courseName}` : ''}
-                </p>
-              )}
+              {/* Progress bar */}
+              <div style={{ marginTop: 12 }}>
+                <div className="spark-progress-bar">
+                  <div
+                    className="bar-fill"
+                    style={{ width: `${student.progressPercent ?? 0}%` }}
+                  />
+                </div>
+              </div>
             </div>
           ))}
         </article>

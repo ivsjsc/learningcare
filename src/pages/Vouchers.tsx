@@ -133,7 +133,7 @@ export function Vouchers() {
           icon={<Ticket size={28} color="var(--c-warning)" />}
           iconBg="var(--c-warning-bg)"
           title="Chưa có voucher"
-          description="Voucher ưu đãi sẽ được cấp khi đủ điều kiện từ IVS Academy."
+          description="Voucher ưu đãi sẽ được cấp khi hoàn thành khóa học hoặc đáp ứng điều kiện từ IVS Academy."
         />
       )}
     </section>

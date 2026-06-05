@@ -61,18 +61,18 @@ export function Rewards() {
         </div>
       </div>
 
-      {/* Phase 2 notice */}
+      {/* Coming soon notice */}
       <div className="spark-card" style={{
         textAlign: 'center',
         padding: '20px',
         borderStyle: 'dashed',
       }}>
         <p style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--c-text)' }}>
-          Sắp ra mắt — Phase 2
+          Sắp ra mắt
         </p>
         <p style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)', marginTop: 4 }}>
-          Tính năng điểm thưởng và gamification đang được phát triển.
-          Tiếp tục học tốt nhé!
+          Tính năng điểm thưởng và đổi quà đang được phát triển.
+          Tiếp tục học tốt nhé! 🌟
         </p>
       </div>
     </section>

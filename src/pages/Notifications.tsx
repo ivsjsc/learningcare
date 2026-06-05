@@ -56,7 +56,7 @@ export function Notifications() {
       <SparkPageHeader
         eyebrow="Thông báo"
         title="Thông báo"
-        subtitle={`${unreadCount > 0 ? `${unreadCount} chưa đọc · ` : ''}Thông báo in-app hoạt động độc lập với Zalo OA/ZNS.`}
+        subtitle={unreadCount > 0 ? `${unreadCount} thông báo chưa đọc` : 'Không có thông báo mới'}
       />
 
       {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}

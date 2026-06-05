@@ -166,6 +166,7 @@ a { color: var(--c-primary); text-decoration: none; }
   box-shadow: var(--shadow-xs);
   padding: var(--s-5);
   transition: box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease);
+  animation: fadeInUp 0.3s var(--ease);
 }
 .spark-card:hover {
   box-shadow: var(--shadow-sm);
@@ -435,6 +436,30 @@ a { color: var(--c-primary); text-decoration: none; }
   0%, 100% { opacity: 0.45; }
   50% { opacity: 0.9; }
 }
+
+/* Page transition animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .spark-skeleton {
   background: var(--c-surface-3);
   border-radius: var(--r-sm);
@@ -465,6 +490,7 @@ a { color: var(--c-primary); text-decoration: none; }
   background: var(--c-surface);
   border: 1px solid var(--c-border-light);
   border-radius: var(--r-lg);
+  animation: fadeInUp 0.4s var(--ease);
 }
 .spark-empty .empty-icon {
   width: 64px; height: 64px;
@@ -472,6 +498,7 @@ a { color: var(--c-primary); text-decoration: none; }
   display: grid;
   place-items: center;
   margin: 0 auto var(--s-4);
+  animation: scaleIn 0.5s var(--ease-spring);
 }
 .spark-empty h3 {
   font-size: 1.05rem;
@@ -537,6 +564,7 @@ a { color: var(--c-primary); text-decoration: none; }
   display: grid;
   gap: var(--s-1);
   transition: background var(--dur);
+  animation: fadeInUp 0.3s var(--ease);
 }
 .spark-list-item:last-child { border-bottom: none; }
 .spark-list-item:hover { background: var(--c-surface-2); }
@@ -556,7 +584,7 @@ a { color: var(--c-primary); text-decoration: none; }
   gap: var(--s-3);
 }
 
-/* ── Voucher card ── */
+/* ─ Voucher card ── */
 .spark-voucher {
   background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 60%, #fde68a30 100%);
   border: 1px solid rgba(255,149,0,0.2);
@@ -564,6 +592,7 @@ a { color: var(--c-primary); text-decoration: none; }
   padding: var(--s-5);
   display: grid;
   gap: var(--s-2);
+  animation: fadeInUp 0.3s var(--ease);
 }
 .spark-voucher .vc-source {
   font-size: 0.72rem;
@@ -676,6 +705,7 @@ a { color: var(--c-primary); text-decoration: none; }
   padding: var(--s-4);
   display: grid;
   gap: var(--s-2);
+  animation: fadeInUp 0.3s var(--ease);
 }
 .spark-announcement .ann-type {
   font-size: 0.72rem;
@@ -702,6 +732,7 @@ a { color: var(--c-primary); text-decoration: none; }
   padding: var(--s-4) var(--s-5);
   border-bottom: 1px solid var(--c-border-light);
   transition: background var(--dur);
+  animation: fadeInUp 0.3s var(--ease);
 }
 .spark-notif:last-child { border-bottom: none; }
 .spark-notif:hover { background: var(--c-surface-2); }
@@ -737,6 +768,7 @@ a { color: var(--c-primary); text-decoration: none; }
   border-radius: var(--r-lg);
   padding: var(--s-5);
   text-align: center;
+  animation: fadeInUp 0.3s var(--ease);
 }
 .spark-achievement .ach-icon {
   width: 56px; height: 56px;
@@ -756,12 +788,13 @@ a { color: var(--c-primary); text-decoration: none; }
   color: var(--c-text-muted);
 }
 
-/* ── Tuition status card ── */
+/* ─ Tuition status card ── */
 .spark-tuition-card {
   background: var(--c-surface);
   border: 1px solid var(--c-border-light);
   border-radius: var(--r-lg);
   padding: var(--s-5);
+  animation: fadeInUp 0.3s var(--ease);
 }
 .spark-tuition-card .tuition-header {
   display: flex;
@@ -794,6 +827,7 @@ a { color: var(--c-primary); text-decoration: none; }
   gap: var(--s-3);
   padding: var(--s-4) var(--s-5);
   border-bottom: 1px solid var(--c-border-light);
+  animation: fadeInUp 0.3s var(--ease);
 }
 .spark-schedule-item:last-child { border-bottom: none; }
 .spark-schedule-item .sched-date {
@@ -1036,6 +1070,39 @@ a { color: var(--c-primary); text-decoration: none; }
   line-height: 1.5;
 }
 
+/* Forgot password link */
+.forgot-password-link {
+  background: none;
+  border: none;
+  color: var(--c-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  text-align: right;
+  width: 100%;
+  transition: color var(--dur) var(--ease);
+}
+.forgot-password-link:hover:not(:disabled) {
+  color: var(--c-primary-hover);
+  text-decoration: underline;
+}
+.forgot-password-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Success banner */
+.success-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  background: var(--c-success-bg);
+  border: 1px solid rgba(52,199,89,0.2);
+  border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4);
+}
+
 /* =========================================================
    PORTAL SHELL
    ========================================================= */
@@ -1126,10 +1193,10 @@ a { color: var(--c-primary); text-decoration: none; }
 .bottom-nav a {
   display: grid;
   justify-items: center;
-  gap: 2px;
+  gap: 3px;
   color: var(--c-text-subtle);
   text-decoration: none;
-  font-size: 0.62rem;
+  font-size: 0.7rem;
   font-weight: 600;
   padding: var(--s-2) var(--s-1);
   border-radius: var(--r-md);
@@ -1178,6 +1245,7 @@ a { color: var(--c-primary); text-decoration: none; }
   border: none;
   background: var(--grad-hero);
   box-shadow: 0 8px 32px rgba(0,113,227,0.25);
+  animation: fadeInUp 0.4s var(--ease);
 }
 .student-card::before {
   content: '';
@@ -1222,7 +1290,10 @@ a { color: var(--c-primary); text-decoration: none; }
   gap: var(--s-1);
   transition: box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease);
 }
-.metric-card:hover { box-shadow: var(--shadow-sm); transform: translateY(-1px); }
+.metric-card:hover { 
+  box-shadow: var(--shadow-sm); 
+  transform: translateY(-2px); 
+}
 .metric-card .mc-icon {
   width: 36px; height: 36px;
   border-radius: var(--r-sm);

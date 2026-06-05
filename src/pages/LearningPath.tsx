@@ -58,7 +58,7 @@ export function LearningPath() {
       <SparkPageHeader
         eyebrow="Học tập"
         title="Lộ trình học tập"
-        subtitle="Tiến độ được đồng bộ từ CenterCare theo mã học viên."
+        subtitle="Theo dõi tiến độ và cột mốc học tập của học viên."
       />
 
       {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}
@@ -143,7 +143,7 @@ export function LearningPath() {
         <SparkEmptyState
           icon={<GraduationCap size={28} color="var(--c-primary)" />}
           title="Chưa có dữ liệu lộ trình"
-          description="Lộ trình học tập sẽ được cập nhật khi giáo viên ghi nhận các cột mốc học tập."
+          description="Lộ trình học tập sẽ được cập nhật khi giáo viên ghi nhận các cột mốc học tập. Vui lòng liên hệ trung tâm để biết thêm chi tiết."
         />
       )}
     </section>

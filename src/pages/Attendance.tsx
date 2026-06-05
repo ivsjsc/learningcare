@@ -65,7 +65,7 @@ export function Attendance() {
       <SparkPageHeader
         eyebrow="Theo dõi"
         title="Điểm danh"
-        subtitle="Tổng hợp chuyên cần được đồng bộ từ CenterCare."
+        subtitle="Tổng hợp chuyên cần và lịch sử điểm danh của học viên."
       />
 
       {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}

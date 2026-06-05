@@ -63,7 +63,7 @@ export function TuitionSummary() {
       <SparkPageHeader
         eyebrow="Tài chính"
         title="Học phí"
-        subtitle="Phụ huynh chỉ xem trạng thái tổng hợp, không truy cập trực tiếp dữ liệu thu phí."
+        subtitle="Theo dõi trạng thái thanh toán và hạn học phí."
       />
 
       {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}

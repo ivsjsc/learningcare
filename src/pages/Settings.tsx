@@ -1,5 +1,5 @@
 import React, { FormEvent, useState } from 'react';
-import { CheckCircle, Link2, UserCircle, Shield } from 'lucide-react';
+import { CheckCircle, Link2, UserCircle, Shield, Phone } from 'lucide-react';
 import { SparkPageHeader } from '../components/SparkPageHeader';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
 import { requestParentStudentLink } from '../services/familyDataService';
@@ -108,7 +108,7 @@ export function Settings() {
               onChange={(e) => setPhoneLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
               inputMode="numeric"
               maxLength={4}
-              placeholder="••••"
+              placeholder="1234"
               pattern="\d{4}"
               required
             />
@@ -142,10 +142,16 @@ export function Settings() {
       )}
 
       {/* Zalo note */}
-      <div className="spark-card" style={{ padding: '12px 16px' }}>
+      <div className="spark-card" style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{
+          width: 36, height: 36, borderRadius: 'var(--r-sm)',
+          background: 'var(--c-primary-bg)', display: 'grid', placeItems: 'center', flexShrink: 0,
+        }}>
+          <Phone size={18} color="var(--c-primary)" />
+        </div>
         <p style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)', lineHeight: 1.5 }}>
-          Chưa liên kết Zalo? Cổng web: <strong>learningcare.web.app</strong>
-          {' '}({user?.email ?? 'tài khoản của bạn'})
+          Chưa liên kết Zalo? Truy cập <strong>learningcare.web.app</strong>
+          {' '}để nhận thông báo qua email.
         </p>
       </div>
     </section>

@@ -7,7 +7,6 @@ import {
   CreditCard,
   GraduationCap,
   Ticket,
-  TrendingUp,
 } from 'lucide-react';
 import { MetricCard } from '../components/MetricCard';
 import { SparkPageHeader } from '../components/SparkPageHeader';
@@ -70,8 +69,8 @@ export function ParentDashboard() {
     <section className="page-stack">
       <SparkPageHeader
         eyebrow="Phụ huynh"
-        title="Tổng quan"
-        subtitle="Theo dõi học tập, lịch học và học phí của học viên."
+        title="Tổng quan gia đình"
+        subtitle="Theo dõi hành trình học tập, lịch học và học phí của con em bạn."
       />
 
       {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}
@@ -88,7 +87,7 @@ export function ParentDashboard() {
           {/* Student hero card */}
           <article className="student-card">
             <div>
-              <span className="sc-code">{student.studentCode}</span>
+              {student.studentCode && <span className="sc-code">{student.studentCode}</span>}
               <h3>{student.studentName}</h3>
               <p className="sc-sub">
                 {student.currentClassName ?? 'Đang cập nhật lớp'}
@@ -96,7 +95,7 @@ export function ParentDashboard() {
               </p>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <span className="sc-percent">{student.progressPercent}%</span>
+              <span className="sc-percent">{student.progressPercent ?? 0}%</span>
               <p className="hero-label" style={{ fontSize: '0.72rem', opacity: 0.75, marginTop: 4 }}>
                 tiến độ
               </p>
@@ -107,15 +106,15 @@ export function ParentDashboard() {
           <div className="metric-grid">
             <MetricCard
               label="Buổi còn lại"
-              value={student.remainingSessions}
-              hint={`Tổng ${student.totalSessions} buổi`}
+              value={student.remainingSessions ?? '—'}
+              hint={student.totalSessions != null ? `Tổng ${student.totalSessions} buổi` : undefined}
               icon={<Calendar size={16} />}
               variant="blue"
               onClick={() => navigate('/parent/attendance')}
             />
             <MetricCard
               label="Đã học"
-              value={student.countedSessions}
+              value={student.countedSessions ?? '—'}
               hint={student.nextSession?.startTime ? `Tiếp: ${student.nextSession.startTime}` : undefined}
               icon={<BookOpen size={16} />}
               variant="teal"
@@ -150,19 +149,19 @@ export function ParentDashboard() {
             </button>
             <button
               className="spark-btn spark-btn-secondary spark-btn-sm"
-              onClick={() => navigate('/parent/tuition')}
+              onClick={() => navigate('/parent/schedule')}
               type="button"
             >
-              <CreditCard size={15} />
-              Xem học phí
+              <Calendar size={15} />
+              Lịch học
             </button>
             <button
               className="spark-btn spark-btn-secondary spark-btn-sm"
               onClick={() => navigate('/parent/attendance')}
               type="button"
             >
-              <Calendar size={15} />
-              Xem lịch học
+              <BookOpen size={15} />
+              Điểm danh
             </button>
           </div>
 

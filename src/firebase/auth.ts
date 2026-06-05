@@ -2,6 +2,7 @@ import {
   User,
   browserLocalPersistence,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -29,6 +30,9 @@ export const signInLearningCareStudentWithCode = (
 export const signInLearningCareWithGoogle = () => signInWithPopup(auth, googleProvider);
 
 export const signOutLearningCare = () => signOut(auth);
+
+export const resetLearningCarePassword = (email: string) =>
+  sendPasswordResetEmail(auth, email);
 
 export const onLearningCareAuthState = (callback: (user: User | null) => void) =>
   onAuthStateChanged(auth, callback);

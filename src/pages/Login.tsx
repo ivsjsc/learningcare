@@ -1,6 +1,7 @@
 import React, { FormEvent, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
+  resetLearningCarePassword,
   signInLearningCareStudentWithCode,
   signInLearningCareWithEmail,
   signInLearningCareWithGoogle,
@@ -21,6 +22,7 @@ export function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
   if (!loading && user && role === 'PARENT') {
     return <Navigate to="/parent/dashboard" replace />;
@@ -57,6 +59,20 @@ export function Login() {
       setError('Không thể đăng nhập Google. Vui lòng thử lại hoặc liên hệ trung tâm.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const onForgotPassword = async () => {
+    if (!email.trim()) {
+      setError('Vui lòng nhập email để đặt lại mật khẩu.');
+      return;
+    }
+    setError('');
+    try {
+      await resetLearningCarePassword(email.trim());
+      setResetSent(true);
+    } catch {
+      setError('Không thể gửi email đặt lại mật khẩu. Vui lòng kiểm tra email và thử lại.');
     }
   };
 
@@ -189,6 +205,17 @@ export function Login() {
           </label>
         </div>
 
+        {mode === 'parent' && (
+          <button
+            type="button"
+            className="forgot-password-link"
+            onClick={onForgotPassword}
+            disabled={submitting}
+          >
+            Quên mật khẩu?
+          </button>
+        )}
+
         {error && (
           <div className="error-banner" role="alert">
             <svg className="error-icon" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -197,6 +224,18 @@ export function Login() {
               <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
             <p>{error}</p>
+          </div>
+        )}
+
+        {resetSent && (
+          <div className="success-banner" role="status">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0, color: 'var(--c-success)', marginTop: 2 }}>
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+              <polyline points="22 4 12 14.01 9 11.01" />
+            </svg>
+            <p style={{ fontSize: '0.86rem', color: '#1a7f37', fontWeight: 500 }}>
+              Email đặt lại mật khẩu đã được gửi. Vui lòng kiểm tra hộp thư.
+            </p>
           </div>
         )}
 
