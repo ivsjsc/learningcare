@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { PortalShell } from '../components/PortalShell';
+import { ZaloBanner, MobileOptimization } from '../components/ZaloBanner';
 import { RequireLearningCareRole } from '../features/auth/RequireLearningCareRole';
 import { Attendance } from '../pages/Attendance';
 import { LearningPath } from '../pages/LearningPath';
@@ -28,7 +29,12 @@ function HomeRedirect() {
 
 export function App() {
   return (
-    <Routes>
+    <>
+      {/* Zalo & Mobile Optimizations */}
+      <MobileOptimization />
+      <ZaloBanner />
+      
+      <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<PortalShell />}>
         <Route index element={<HomeRedirect />} />
@@ -57,5 +63,6 @@ export function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }

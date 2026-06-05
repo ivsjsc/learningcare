@@ -1,0 +1,16 @@
+{
+  "name": "learningcare-mini-app",
+  "version": "1.0.0",
+  "description": "LearningCare Zalo Mini App - Real production app",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "dev": "node scripts/dev-server.js",
+    "upload": "node scripts/upload-to-zalo.js"
+  },
+  "type": "module",
+  "dependencies": {
+    "express": "^4.18.2",
+    "firebase-admin": "^12.0.0",
+    "axios": "^1.6.0"
+  }
+}
