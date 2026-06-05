@@ -224,5 +224,32 @@ service cloud.firestore {
         && (isLearningCareParent() || isLearningCareStudent());
       allow write: if false;
     }
+
+    // LEARNINGCARE STUDENT GOALS
+    match /studentGoals/{studentId}/items/{goalId} {
+      allow read: if canReadLearningCareStudentInTenant(
+        studentId,
+        resource.data.keys().hasAny(['sourceTenantId']) ? resource.data.sourceTenantId : null
+      );
+      allow write: if false;
+    }
+
+    // LEARNINGCARE STUDENT BADGES
+    match /studentBadges/{studentId}/items/{badgeId} {
+      allow read: if canReadLearningCareStudentInTenant(
+        studentId,
+        resource.data.keys().hasAny(['sourceTenantId']) ? resource.data.sourceTenantId : null
+      );
+      allow write: if false;
+    }
+
+    // LEARNINGCARE STUDENT REWARD POINTS
+    match /studentRewardPoints/{studentId} {
+      allow read: if canReadLearningCareStudentInTenant(
+        studentId,
+        resource.data.keys().hasAny(['sourceTenantId']) ? resource.data.sourceTenantId : null
+      );
+      allow write: if false;
+    }
   }
 }

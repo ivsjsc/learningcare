@@ -13,7 +13,6 @@ import { MetricCard } from '../components/MetricCard';
 import { SparkPageHeader } from '../components/SparkPageHeader';
 import { SparkEmptyState } from '../components/SparkEmptyState';
 import { SparkSkeleton } from '../components/SparkSkeleton';
-import { SparkProgressRing } from '../components/SparkProgressRing';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
 import { getStudentSelfView } from '../services/familyDataService';
@@ -57,19 +56,21 @@ export function StudentDashboard() {
 
       {student ? (
         <>
-          {/* Student hero card — cheerful green */}
+          {/* Student hero card */}
           <article className="student-card cheerful">
             <div>
               <span className="sc-code">{student.studentCode}</span>
               <h3>{student.studentName}</h3>
               <p className="sc-sub">
-                Khóa: {student.courseName ?? 'Đang cập nhật'}
+                Lớp: {student.className ?? 'Đang cập nhật'}
               </p>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <span className="sc-percent">{student.progressPercent}%</span>
+              <span className="sc-percent">
+                {student.remainingSessions?.remainingSessions ?? '—'}
+              </span>
               <p className="hero-label" style={{ fontSize: '0.72rem', opacity: 0.75, marginTop: 4 }}>
-                tiến độ
+                buổi còn lại
               </p>
             </div>
           </article>
@@ -78,27 +79,30 @@ export function StudentDashboard() {
           <div className="metric-grid">
             <MetricCard
               label="Buổi còn lại"
-              value={student.remainingSessions}
-              hint={`Tổng ${student.totalSessions} buổi`}
+              value={student.remainingSessions?.remainingSessions ?? '—'}
+              hint={student.remainingSessions?.sessionsCount != null
+                ? `Tổng ${student.remainingSessions.sessionsCount} buổi`
+                : undefined}
               icon={<Calendar size={16} />}
               variant="blue"
             />
             <MetricCard
               label="Đã học"
-              value={student.countedSessions}
+              value={student.remainingSessions?.usedSessions ?? '—'}
               icon={<BookOpen size={16} />}
               variant="teal"
             />
             <MetricCard
-              label="Buổi học bù"
-              value={student.makeupSessions}
+              label="Buổi nợ"
+              value={student.remainingSessions?.debtSessions ?? 0}
               icon={<Clock size={16} />}
               variant="amber"
             />
             <MetricCard
-              label="Lịch kế tiếp"
-              value={student.nextSession?.startTime ?? '—'}
-              hint={student.nextSession?.roomName}
+              label="Chuyên cần"
+              value={student.attendance?.total > 0
+                ? `${Math.round(((student.attendance.present + student.attendance.late) / student.attendance.total) * 100)}%`
+                : '—'}
               icon={<Calendar size={16} />}
               variant="emerald"
             />
@@ -132,8 +136,8 @@ export function StudentDashboard() {
             </button>
           </div>
 
-          {/* Next session card */}
-          {student.nextSession && (
+          {/* Schedule info */}
+          {student.schedule && (
             <div className="spark-card" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
               <div style={{
                 width: 44, height: 44, borderRadius: 'var(--r-sm)',
@@ -142,12 +146,14 @@ export function StudentDashboard() {
                 <Calendar size={20} color="var(--c-success)" />
               </div>
               <div>
-                <p style={{ fontSize: '0.78rem', color: 'var(--c-text-muted)', fontWeight: 600 }}>Buổi học kế tiếp</p>
-                <p style={{ fontWeight: 600, color: 'var(--c-text)' }}>{student.nextSession.startTime}</p>
-                {student.nextSession.roomName && (
+                <p style={{ fontSize: '0.78rem', color: 'var(--c-text-muted)', fontWeight: 600 }}>Lịch học</p>
+                <p style={{ fontWeight: 600, color: 'var(--c-text)' }}>
+                  {student.schedule.className ?? 'Đang cập nhật'}
+                </p>
+                {student.schedule.scheduleDetails && (
                   <p style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)' }}>
-                    Phòng: {student.nextSession.roomName}
-                    {student.nextSession.teacherName ? ` · GV: ${student.nextSession.teacherName}` : ''}
+                    {student.schedule.scheduleDetails}
+                    {student.schedule.teacherName ? ` · GV: ${student.schedule.teacherName}` : ''}
                   </p>
                 )}
               </div>
@@ -155,12 +161,15 @@ export function StudentDashboard() {
           )}
 
           {/* Renewal reminder */}
-          {student.renewal?.shouldRemind && (
+          {student.remainingSessions?.remainingSessions != null
+            && student.remainingSessions.remainingSessions <= 3
+            && student.remainingSessions.remainingSessions > 0 && (
             <div className="spark-announcement" style={{ borderLeft: '3px solid var(--c-warning)' }}>
               <span className="ann-type" style={{ color: 'var(--c-warning)' }}>Nhắc nhở</span>
               <h4>Sắp hết buổi học</h4>
               <p>
-                {student.renewal.reason ?? `Còn ${student.remainingSessions} buổi. Hãy nhắc phụ huynh liên hệ trung tâm nhé!`}
+                Còn {student.remainingSessions.remainingSessions} buổi.
+                Hãy nhắc phụ huynh liên hệ trung tâm nhé!
               </p>
             </div>
           )}

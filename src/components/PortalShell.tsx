@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Bell,
   Calendar,
+  CheckCircle,
   CreditCard,
   Gift,
   GraduationCap,
@@ -27,10 +28,13 @@ const parentLinks = [
 
 const studentLinks = [
   { to: '/student/dashboard',     label: 'Tổng quan',   icon: Home },
+  { to: '/student/attendance',    label: 'Điểm danh',   icon: CheckCircle },
+  { to: '/student/vouchers',      label: 'Voucher',     icon: Gift },
+  { to: '/student/tuition',       label: 'Học phí',     icon: CreditCard },
   { to: '/student/schedule',      label: 'Lịch học',    icon: Calendar },
   { to: '/student/learning-path', label: 'Lộ trình',    icon: GraduationCap },
   { to: '/student/goals',         label: 'Mục tiêu',    icon: Star },
-  { to: '/student/rewards',       label: 'Điểm thưởng', icon: Gift },
+  { to: '/student/rewards',       label: 'Điểm thưởng', icon: Trophy },
   { to: '/notifications',         label: 'Thông báo',   icon: Bell },
   { to: '/settings',              label: 'Tài khoản',   icon: Settings },
 ];

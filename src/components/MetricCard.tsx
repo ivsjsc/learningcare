@@ -5,7 +5,7 @@ type MetricVariant = 'blue' | 'teal' | 'emerald' | 'amber' | 'rose' | 'info';
 interface MetricCardProps {
   label: string;
   value: string | number;
-  hint?: string;
+  hint?: string | null;
   icon?: React.ReactNode;
   variant?: MetricVariant;
   onClick?: () => void;

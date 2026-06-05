@@ -1,71 +1,143 @@
 export type LearningCareRole = 'PARENT' | 'STUDENT';
 
+// ─── Dashboard projection (matches backend buildLearningCareStudentProjection) ───
+
 export interface LinkedStudentSummary {
+  // Top-level identity
   studentId: string;
-  studentCode: string;
-  studentName: string;
-  currentClassName?: string;
-  teacherName?: string;
-  courseName?: string;
-  progressPercent: number;
-  totalSessions: number;
-  countedSessions: number;
-  remainingSessions: number;
-  makeupSessions: number;
-  nextSession?: {
-    startTime: string;
-    roomName?: string;
-    teacherName?: string;
-  };
-  tuition?: {
-    status: 'paid' | 'partial' | 'unpaid' | 'overdue';
-    amountDue: number;
-    dueDate?: string;
-  };
-  renewal?: {
-    shouldRemind: boolean;
-    reason?: string;
-    suggestedCourseName?: string;
-  };
-  vouchers?: {
-    availableCount: number;
-    bestVoucherTitle?: string;
-  };
+  studentCode: string | null;
+  studentName: string | null;
+  className: string | null;
+  classId: string | null;
+  status: string | null;
+
+  // Nested sections (matching backend projection)
+  schedule: ScheduleSection | null;
+  tuition: TuitionSection | null;
+  remainingSessions: RemainingSessionsSection | null;
+  attendance: AttendanceSection;
+  vouchers: VoucherSection;
+  teacherNotes: TeacherNotesSection;
+
+  // Multi-class
+  classes: ClassEntry[];
+  summary: DashboardSummary;
+
+  // Metadata
+  permissions: Record<string, unknown> | null;
+  sourceTenantId: string;
+  multiClassWarning: string | null;
+  projectionSyncedAt: string;
+  updatedAt: unknown;
 }
 
-export interface StudentLearningPath {
-  studentId: string;
-  currentLevel: string;
-  currentCourseId?: string;
-  currentEnrollmentId?: string;
-  progressPercent: number;
-  completedMilestones: number;
-  totalMilestones: number;
-  nextSuggestedCourseId?: string;
-  lastTeacherComment?: string;
+export interface ScheduleSection {
+  classId: string | null;
+  className: string | null;
+  teacherName: string | null;
+  scheduleDetails: string | null;
+  room: string | null;
+  status: string | null;
+  enrollmentStatus: string | null;
 }
 
-export interface AttendanceSummary {
-  studentId: string;
+export interface TuitionSection {
+  month: string | null;
+  year: string | null;
+  status: string | null;
+  sessionsCount: number;
+  ratePerSession: number;
+  totalAmount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  startDate: string | null;
+  registrationDate: string | null;
+  estimatedRenewalDate: string | null;
+  paidAt: string | null;
+  invoiceCode: string | null;
+  missingPriceWarning?: string;
+  scope?: string | null;
+}
+
+export interface RemainingSessionsSection {
+  sessionsCount: number;
+  remainingSessions: number | null;
+  usedSessions: number | null;
+  debtSessions: number | null;
+  estimatedRenewalDate: string | null;
+  syncedAt: string | null;
+  scope?: string | null;
+}
+
+export interface AttendanceSection {
+  total: number;
   present: number;
-  late: number;
   absent: number;
+  late: number;
   excused: number;
-  remainingSessions: number;
+  recent: AttendanceRecord[];
 }
 
-export interface VoucherWalletItem {
-  id: string;
-  ownerUserId: string;
-  studentId: string;
-  campaignId: string;
-  voucherCode: string;
-  title: string;
-  status: 'available' | 'reserved' | 'used' | 'expired';
+export interface AttendanceRecord {
+  date: string | null;
+  sessionId: string | null;
+  classId: string | null;
+  status: string | null;
+  note: string | null;
+}
+
+export interface VoucherSection {
+  items: VoucherItem[];
+  available: boolean;
+}
+
+export interface VoucherItem {
+  id?: string;
+  title?: string;
+  code?: string;
+  status?: string;
+  source?: string;
   validFrom?: string;
   validTo?: string;
-  source: 'campaign' | 'referral' | 're_enrollment' | 'gift';
 }
+
+export interface TeacherNotesSection {
+  items: TeacherNote[];
+  available: boolean;
+}
+
+export interface TeacherNote {
+  classId: string | null;
+  teacherName: string | null;
+  score: number | null;
+  comment: string | null;
+  updatedAt: string | null;
+}
+
+export interface ClassEntry {
+  classId: string;
+  className: string | null;
+  status: string | null;
+  enrollmentStatus: string | null;
+  teacher: string | null;
+  schedule: ScheduleSection | null;
+  tuition: TuitionSection | null;
+  remainingSessions: RemainingSessionsSection | null;
+  attendance: AttendanceSection;
+  teacherNotes: TeacherNotesSection;
+  warnings: string[];
+}
+
+export interface DashboardSummary {
+  activeClassCount: number;
+  hasMultipleActiveClasses: boolean;
+  totalRemainingSessions: number | null;
+  unpaidTuitionCount: number;
+  hasMissingTuitionPrice: boolean;
+  hasMissingSchedule: boolean;
+}
+
+// ─── Notifications ───
 
 export interface FamilyNotification {
   id: string;
@@ -76,22 +148,59 @@ export interface FamilyNotification {
   read: boolean;
 }
 
-export interface ScheduleSession {
-  id: string;
-  sessionId: string;
-  className?: string;
-  subject?: string;
-  teacherName?: string;
-  roomName?: string;
-  startTime: string;
-  endTime?: string;
-  date?: string;
-  status?: 'scheduled' | 'completed' | 'cancelled' | 'no_show';
-  attendanceStatus?: 'present' | 'absent' | 'late' | 'excused';
-}
+// ─── Parent-Student Link Request ───
 
 export interface ParentStudentLinkRequest {
   studentCode: string;
   relationship: 'mother' | 'father' | 'guardian';
   phoneLast4: string;
+}
+
+// ─── Goals / Badges / Rewards (Phase 2 — real data) ───
+
+export interface StudentGoal {
+  id: string;
+  studentId: string;
+  title: string;
+  description?: string;
+  category: 'weekly' | 'monthly' | 'challenge' | 'progress';
+  status: 'active' | 'completed' | 'expired';
+  targetValue?: number;
+  currentValue?: number;
+  unit?: string;
+  teacherName?: string;
+  createdAt: string;
+  dueDate?: string;
+  completedAt?: string;
+  sourceTenantId?: string;
+}
+
+export interface StudentBadge {
+  id: string;
+  studentId: string;
+  name: string;
+  description?: string;
+  icon?: string;
+  category: 'streak' | 'performance' | 'milestone' | 'special';
+  earnedAt: string;
+  teacherName?: string;
+  sourceTenantId?: string;
+}
+
+export interface StudentRewardPoints {
+  studentId: string;
+  totalPoints: number;
+  availablePoints: number;
+  lifetimeEarned: number;
+  history: RewardPointEntry[];
+  sourceTenantId?: string;
+  updatedAt?: string;
+}
+
+export interface RewardPointEntry {
+  id: string;
+  points: number;
+  type: 'earned' | 'redeemed';
+  reason: string;
+  date: string;
 }

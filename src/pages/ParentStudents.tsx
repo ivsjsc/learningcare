@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Users, GraduationCap, BookOpen } from 'lucide-react';
+import { Users, GraduationCap } from 'lucide-react';
 import { SparkPageHeader } from '../components/SparkPageHeader';
 import { SparkEmptyState } from '../components/SparkEmptyState';
 import { SparkSkeleton } from '../components/SparkSkeleton';
@@ -58,29 +58,19 @@ export function ParentStudents() {
                     <span className="list-title">{student.studentName}</span>
                     <div style={{ textAlign: 'right' }}>
                       <p style={{ fontWeight: 700, fontSize: '1.1rem', color: 'var(--c-primary)' }}>
-                        {student.progressPercent ?? 0}%
+                        {student.remainingSessions?.remainingSessions ?? '—'}
                       </p>
-                      <p style={{ fontSize: '0.72rem', color: 'var(--c-text-muted)' }}>tiến độ</p>
+                      <p style={{ fontSize: '0.72rem', color: 'var(--c-text-muted)' }}>buổi còn lại</p>
                     </div>
                   </div>
                   <p className="list-sub">
-                    {student.studentCode} · {student.currentClassName ?? 'Đang cập nhật lớp'}
+                    {student.studentCode} · {student.className ?? 'Đang cập nhật lớp'}
                   </p>
-                  {student.teacherName && (
+                  {student.schedule?.teacherName && (
                     <p className="list-sub" style={{ marginTop: 4 }}>
-                      GV: {student.teacherName}
-                      {student.courseName ? ` · ${student.courseName}` : ''}
+                      GV: {student.schedule.teacherName}
                     </p>
                   )}
-                </div>
-              </div>
-              {/* Progress bar */}
-              <div style={{ marginTop: 12 }}>
-                <div className="spark-progress-bar">
-                  <div
-                    className="bar-fill"
-                    style={{ width: `${student.progressPercent ?? 0}%` }}
-                  />
                 </div>
               </div>
             </div>

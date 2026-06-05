@@ -12,16 +12,15 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase/client';
 import type {
-  AttendanceSummary,
   FamilyNotification,
   LinkedStudentSummary,
   ParentStudentLinkRequest,
-  ScheduleSession,
-  StudentLearningPath,
-  VoucherWalletItem,
+  StudentBadge,
+  StudentGoal,
+  StudentRewardPoints,
 } from '../types/learningcare';
 
-const asId = <T extends object>(id: string, data: T) => ({ id, ...data });
+// ─── Dashboard views (direct Firestore read) ───
 
 export async function getParentStudentViews(parentUserId: string): Promise<LinkedStudentSummary[]> {
   const viewsRef = collection(db, 'familyStudentViews', parentUserId, 'students');
@@ -35,35 +34,15 @@ export async function getStudentSelfView(studentUserId: string): Promise<LinkedS
   return snapshot.exists() ? (snapshot.data() as LinkedStudentSummary) : null;
 }
 
-export async function getStudentLearningPath(studentId: string): Promise<StudentLearningPath | null> {
-  const pathRef = doc(db, 'studentLearningPaths', studentId);
-  const snapshot = await getDoc(pathRef);
-  return snapshot.exists() ? (snapshot.data() as StudentLearningPath) : null;
-}
-
-export async function getAttendanceSummary(studentId: string): Promise<AttendanceSummary | null> {
-  const summaryRef = doc(db, 'studentAttendanceSummaries', studentId);
-  const snapshot = await getDoc(summaryRef);
-  return snapshot.exists() ? (snapshot.data() as AttendanceSummary) : null;
-}
-
-export async function getVoucherWallet(userId: string): Promise<VoucherWalletItem[]> {
-  const walletRef = collection(db, 'voucherWallets');
-  const snapshot = await getDocs(query(walletRef, where('ownerUserId', '==', userId), limit(50)));
-  return snapshot.docs.map((item) => asId(item.id, item.data() as Omit<VoucherWalletItem, 'id'>));
-}
+// ─── Notifications ───
 
 export async function getFamilyNotifications(userId: string): Promise<FamilyNotification[]> {
   const notificationsRef = collection(db, 'familyNotifications', userId, 'items');
   const snapshot = await getDocs(query(notificationsRef, orderBy('createdAt', 'desc'), limit(30)));
-  return snapshot.docs.map((item) => asId(item.id, item.data() as Omit<FamilyNotification, 'id'>));
+  return snapshot.docs.map((item) => item.data() as FamilyNotification);
 }
 
-export async function getStudentSchedule(studentId: string): Promise<ScheduleSession[]> {
-  const sessionsRef = collection(db, 'studentScheduleViews', studentId, 'sessions');
-  const snapshot = await getDocs(query(sessionsRef, orderBy('startTime', 'desc'), limit(60)));
-  return snapshot.docs.map((item) => asId(item.id, item.data() as Omit<ScheduleSession, 'id'>));
-}
+// ─── Parent-Student Link Request ───
 
 export async function requestParentStudentLink(parentUserId: string, request: ParentStudentLinkRequest) {
   const requestsRef = collection(db, 'parentStudentLinkRequests');
@@ -76,4 +55,24 @@ export async function requestParentStudentLink(parentUserId: string, request: Pa
     source: 'learningcare_web',
     createdAt: serverTimestamp(),
   });
+}
+
+// ─── Goals / Badges / Rewards (Phase 2 — real data) ───
+
+export async function getStudentGoals(studentId: string): Promise<StudentGoal[]> {
+  const goalsRef = collection(db, 'studentGoals', studentId, 'items');
+  const snapshot = await getDocs(query(goalsRef, orderBy('createdAt', 'desc'), limit(50)));
+  return snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as StudentGoal));
+}
+
+export async function getStudentBadges(studentId: string): Promise<StudentBadge[]> {
+  const badgesRef = collection(db, 'studentBadges', studentId, 'items');
+  const snapshot = await getDocs(query(badgesRef, orderBy('earnedAt', 'desc'), limit(50)));
+  return snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as StudentBadge));
+}
+
+export async function getStudentRewardPoints(studentId: string): Promise<StudentRewardPoints | null> {
+  const pointsRef = doc(db, 'studentRewardPoints', studentId);
+  const snapshot = await getDoc(pointsRef);
+  return snapshot.exists() ? (snapshot.data() as StudentRewardPoints) : null;
 }

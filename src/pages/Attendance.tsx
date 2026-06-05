@@ -6,12 +6,12 @@ import { SparkEmptyState } from '../components/SparkEmptyState';
 import { SparkSkeleton } from '../components/SparkSkeleton';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
-import { getAttendanceSummary, getParentStudentViews, getStudentSelfView } from '../services/familyDataService';
-import type { AttendanceSummary } from '../types/learningcare';
+import { getParentStudentViews, getStudentSelfView } from '../services/familyDataService';
+import type { LinkedStudentSummary } from '../types/learningcare';
 
 export function Attendance() {
   const { user, role } = useLearningCareAuth();
-  const [summary, setSummary] = useState<AttendanceSummary | null>(null);
+  const [student, setStudent] = useState<LinkedStudentSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,21 +19,14 @@ export function Attendance() {
     if (!user) return;
     setLoading(true);
 
-    const fetchSummary = async () => {
+    const fetchStudent = async () => {
       try {
-        let studentId: string | undefined;
-
         if (role === 'PARENT') {
           const students = await getParentStudentViews(user.uid);
-          studentId = students[0]?.studentId;
+          setStudent(students[0] ?? null);
         } else {
-          const student = await getStudentSelfView(user.uid);
-          studentId = student?.studentId;
-        }
-
-        if (studentId) {
-          const data = await getAttendanceSummary(studentId);
-          setSummary(data);
+          const self = await getStudentSelfView(user.uid);
+          setStudent(self);
         }
       } catch {
         setError('Không thể tải dữ liệu điểm danh.');
@@ -42,7 +35,7 @@ export function Attendance() {
       }
     };
 
-    fetchSummary();
+    fetchStudent();
   }, [role, user]);
 
   if (loading) {
@@ -53,11 +46,10 @@ export function Attendance() {
     );
   }
 
-  const total = summary
-    ? summary.present + summary.late + summary.absent + summary.excused
-    : 0;
+  const att = student?.attendance;
+  const total = att?.total ?? 0;
   const attendanceRate = total > 0
-    ? Math.round(((summary!.present + summary!.late) / total) * 100)
+    ? Math.round(((att!.present + att!.late) / total) * 100)
     : 0;
 
   return (
@@ -70,7 +62,7 @@ export function Attendance() {
 
       {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}
 
-      {summary ? (
+      {att && total > 0 ? (
         <>
           {/* Attendance rate card */}
           <article className="spark-card" style={{ textAlign: 'center' }}>
@@ -98,31 +90,61 @@ export function Attendance() {
           <div className="metric-grid">
             <MetricCard
               label="Có mặt"
-              value={summary.present}
-              hint={total > 0 ? `${Math.round((summary.present / total) * 100)}%` : undefined}
+              value={att.present}
+              hint={total > 0 ? `${Math.round((att.present / total) * 100)}%` : undefined}
               icon={<CheckCircle size={16} />}
               variant="emerald"
             />
             <MetricCard
               label="Đi trễ"
-              value={summary.late}
+              value={att.late}
               icon={<Clock size={16} />}
               variant="amber"
             />
             <MetricCard
               label="Vắng"
-              value={summary.absent}
-              hint={total > 0 ? `${Math.round((summary.absent / total) * 100)}%` : undefined}
+              value={att.absent}
+              hint={total > 0 ? `${Math.round((att.absent / total) * 100)}%` : undefined}
               icon={<XCircle size={16} />}
               variant="rose"
             />
             <MetricCard
               label="Có phép"
-              value={summary.excused}
+              value={att.excused}
               icon={<AlertTriangle size={16} />}
               variant="blue"
             />
           </div>
+
+          {/* Recent attendance */}
+          {att.recent.length > 0 && (
+            <>
+              <p style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--c-text-muted)', marginTop: 8 }}>
+                Lịch sử gần đây
+              </p>
+              <article className="spark-list">
+                {att.recent.map((record, idx) => (
+                  <div className="spark-list-item" key={idx}>
+                    <div className="spark-list-item-row">
+                      <span className="list-title">{record.date ?? '—'}</span>
+                      <span className={`spark-badge ${
+                        record.status === 'present' ? 'spark-badge-green'
+                          : record.status === 'late' ? 'spark-badge-amber'
+                          : record.status === 'absent' ? 'spark-badge-rose'
+                          : 'spark-badge-blue'
+                      }`}>
+                        {record.status === 'present' ? 'Có mặt'
+                          : record.status === 'late' ? 'Đi trễ'
+                          : record.status === 'absent' ? 'Vắng'
+                          : record.status === 'excused' ? 'Có phép'
+                          : record.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </article>
+            </>
+          )}
 
           {/* Info note */}
           <div className="spark-card" style={{ padding: '12px 16px' }}>

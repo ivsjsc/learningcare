@@ -51,6 +51,9 @@ export function App() {
 
         {/* Student routes */}
         <Route path="/student/dashboard" element={<RequireLearningCareRole roles={['STUDENT']}><StudentDashboard /></RequireLearningCareRole>} />
+        <Route path="/student/attendance" element={<RequireLearningCareRole roles={['STUDENT']}><Attendance /></RequireLearningCareRole>} />
+        <Route path="/student/vouchers" element={<RequireLearningCareRole roles={['STUDENT']}><Vouchers /></RequireLearningCareRole>} />
+        <Route path="/student/tuition" element={<RequireLearningCareRole roles={['STUDENT']}><TuitionSummary /></RequireLearningCareRole>} />
         <Route path="/student/goals" element={<RequireLearningCareRole roles={['STUDENT']}><StudentGoals /></RequireLearningCareRole>} />
         <Route path="/student/learning-path" element={<RequireLearningCareRole roles={['STUDENT']}><LearningPath /></RequireLearningCareRole>} />
         <Route path="/student/schedule" element={<RequireLearningCareRole roles={['STUDENT']}><Schedule /></RequireLearningCareRole>} />

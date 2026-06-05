@@ -5,7 +5,7 @@ import { SparkEmptyState } from '../components/SparkEmptyState';
 import { SparkSkeleton } from '../components/SparkSkeleton';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
-import { getParentStudentViews } from '../services/familyDataService';
+import { getParentStudentViews, getStudentSelfView } from '../services/familyDataService';
 import type { LinkedStudentSummary } from '../types/learningcare';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -34,7 +34,7 @@ function formatVND(amount: number): string {
 }
 
 export function TuitionSummary() {
-  const { user } = useLearningCareAuth();
+  const { user, role } = useLearningCareAuth();
   const [students, setStudents] = useState<LinkedStudentSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,11 +42,25 @@ export function TuitionSummary() {
   useEffect(() => {
     if (!user) return;
     setLoading(true);
-    getParentStudentViews(user.uid)
-      .then(setStudents)
-      .catch(() => setError('Không thể tải thông tin học phí.'))
-      .finally(() => setLoading(false));
-  }, [user]);
+
+    const fetchStudents = async () => {
+      try {
+        if (role === 'PARENT') {
+          const result = await getParentStudentViews(user.uid);
+          setStudents(result);
+        } else {
+          const self = await getStudentSelfView(user.uid);
+          setStudents(self ? [self] : []);
+        }
+      } catch {
+        setError('Không thể tải thông tin học phí.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchStudents();
+  }, [role, user]);
 
   if (loading) {
     return (
@@ -71,7 +85,7 @@ export function TuitionSummary() {
       {studentsWithTuition.length > 0 ? (
         studentsWithTuition.map((student) => {
           const tuition = student.tuition!;
-          const statusKey = tuition.status;
+          const statusKey = tuition.status ?? 'unpaid';
           const StatusIcon = STATUS_ICON[statusKey] ?? Clock;
           const isOverdue = statusKey === 'overdue';
 
@@ -92,9 +106,9 @@ export function TuitionSummary() {
                 </span>
               </div>
 
-              {tuition.amountDue > 0 && (
+              {tuition.remainingAmount > 0 && (
                 <p className="tuition-amount" style={{ color: isOverdue ? 'var(--c-danger)' : 'var(--c-text)' }}>
-                  {formatVND(tuition.amountDue)}
+                  {formatVND(tuition.remainingAmount)}
                 </p>
               )}
 
@@ -103,18 +117,32 @@ export function TuitionSummary() {
                   <span className="label">Trạng thái</span>
                   <span className="value">{STATUS_LABEL[statusKey] ?? 'Đang cập nhật'}</span>
                 </div>
-                {tuition.dueDate && (
+                {tuition.estimatedRenewalDate && (
                   <div className="tuition-row">
                     <span className="label">Hạn thanh toán</span>
                     <span className="value" style={{ color: isOverdue ? 'var(--c-danger)' : undefined }}>
-                      {tuition.dueDate}
+                      {tuition.estimatedRenewalDate}
                     </span>
                   </div>
                 )}
+                {tuition.month && tuition.year && (
+                  <div className="tuition-row">
+                    <span className="label">Kỳ học phí</span>
+                    <span className="value">{tuition.month}/{tuition.year}</span>
+                  </div>
+                )}
                 <div className="tuition-row">
-                  <span className="label">Số buổi còn lại</span>
-                  <span className="value">{student.remainingSessions} / {student.totalSessions}</span>
+                  <span className="label">Số buổi</span>
+                  <span className="value">
+                    {student.remainingSessions?.usedSessions ?? 0} / {tuition.sessionsCount}
+                  </span>
                 </div>
+                {tuition.ratePerSession > 0 && (
+                  <div className="tuition-row">
+                    <span className="label">Đơn giá/buổi</span>
+                    <span className="value">{formatVND(tuition.ratePerSession)}</span>
+                  </div>
+                )}
               </div>
 
               {/* Overdue warning */}
@@ -125,8 +153,10 @@ export function TuitionSummary() {
                 </div>
               )}
 
-              {/* Re-enrollment reminder */}
-              {student.renewal?.shouldRemind && (
+              {/* Renewal reminder */}
+              {student.remainingSessions?.remainingSessions != null
+                && student.remainingSessions.remainingSessions <= 3
+                && student.remainingSessions.remainingSessions > 0 && (
                 <div style={{
                   marginTop: 12,
                   padding: '10px 14px',
@@ -136,9 +166,6 @@ export function TuitionSummary() {
                 }}>
                   <p style={{ fontSize: '0.82rem', color: '#92400e', fontWeight: 500 }}>
                     Sắp hết buổi học — Vui lòng liên hệ trung tâm để tái ghi danh.
-                    {student.renewal.suggestedCourseName && (
-                      <> Gợi ý: <strong>{student.renewal.suggestedCourseName}</strong>.</>
-                    )}
                   </p>
                 </div>
               )}

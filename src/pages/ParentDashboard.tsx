@@ -18,19 +18,9 @@ import { useLearningCareAuth } from '../features/auth/AuthContext';
 import { getParentStudentViews } from '../services/familyDataService';
 import type { LinkedStudentSummary } from '../types/learningcare';
 
-const TUITION_STATUS_LABEL: Record<string, string> = {
-  paid: 'Đã thanh toán',
-  unpaid: 'Chưa thanh toán',
-  partial: 'Thanh toán một phần',
-  overdue: 'Quá hạn',
-};
-
-const TUITION_BADGE: Record<string, string> = {
-  paid: 'badge-emerald',
-  unpaid: 'badge-amber',
-  partial: 'badge-amber',
-  overdue: 'badge-rose',
-};
+function formatVND(amount: number): string {
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+}
 
 export function ParentDashboard() {
   const { user } = useLearningCareAuth();
@@ -90,14 +80,16 @@ export function ParentDashboard() {
               {student.studentCode && <span className="sc-code">{student.studentCode}</span>}
               <h3>{student.studentName}</h3>
               <p className="sc-sub">
-                {student.currentClassName ?? 'Đang cập nhật lớp'}
-                {student.teacherName ? ` · GV: ${student.teacherName}` : ''}
+                {student.className ?? 'Đang cập nhật lớp'}
+                {student.schedule?.teacherName ? ` · GV: ${student.schedule.teacherName}` : ''}
               </p>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <span className="sc-percent">{student.progressPercent ?? 0}%</span>
+              <span className="sc-percent">
+                {student.remainingSessions?.remainingSessions ?? '—'}
+              </span>
               <p className="hero-label" style={{ fontSize: '0.72rem', opacity: 0.75, marginTop: 4 }}>
-                tiến độ
+                buổi còn lại
               </p>
             </div>
           </article>
@@ -106,31 +98,35 @@ export function ParentDashboard() {
           <div className="metric-grid">
             <MetricCard
               label="Buổi còn lại"
-              value={student.remainingSessions ?? '—'}
-              hint={student.totalSessions != null ? `Tổng ${student.totalSessions} buổi` : undefined}
+              value={student.remainingSessions?.remainingSessions ?? '—'}
+              hint={student.remainingSessions?.sessionsCount != null
+                ? `Tổng ${student.remainingSessions.sessionsCount} buổi`
+                : undefined}
               icon={<Calendar size={16} />}
               variant="blue"
               onClick={() => navigate('/parent/attendance')}
             />
             <MetricCard
               label="Đã học"
-              value={student.countedSessions ?? '—'}
-              hint={student.nextSession?.startTime ? `Tiếp: ${student.nextSession.startTime}` : undefined}
+              value={student.remainingSessions?.usedSessions ?? '—'}
               icon={<BookOpen size={16} />}
               variant="teal"
             />
             <MetricCard
               label="Voucher"
-              value={student.vouchers?.availableCount ?? 0}
-              hint={student.vouchers?.bestVoucherTitle}
+              value={student.vouchers?.available ? (student.vouchers.items?.length ?? 0) : 0}
               icon={<Ticket size={16} />}
               variant="amber"
               onClick={() => navigate('/parent/vouchers')}
             />
             <MetricCard
               label="Học phí"
-              value={TUITION_STATUS_LABEL[student.tuition?.status ?? ''] ?? '—'}
-              hint={student.tuition?.dueDate}
+              value={student.tuition?.status === 'paid' ? 'Đã thanh toán'
+                : student.tuition?.status === 'unpaid' ? 'Chưa thanh toán'
+                : student.tuition?.status === 'partial' ? 'Thanh toán một phần'
+                : student.tuition?.status === 'overdue' ? 'Quá hạn'
+                : '—'}
+              hint={student.tuition?.estimatedRenewalDate}
               icon={<CreditCard size={16} />}
               variant={student.tuition?.status === 'overdue' ? 'rose' : 'emerald'}
               onClick={() => navigate('/parent/tuition')}
@@ -145,7 +141,7 @@ export function ParentDashboard() {
               type="button"
             >
               <GraduationCap size={15} />
-              Xem lộ trình
+              Lộ trình
             </button>
             <button
               className="spark-btn spark-btn-secondary spark-btn-sm"
@@ -166,21 +162,21 @@ export function ParentDashboard() {
           </div>
 
           {/* Renewal reminder */}
-          {student.renewal?.shouldRemind && (
+          {student.remainingSessions?.remainingSessions != null
+            && student.remainingSessions.remainingSessions <= 3
+            && student.remainingSessions.remainingSessions > 0 && (
             <div className="spark-announcement" style={{ borderLeft: '3px solid var(--c-warning)' }}>
               <span className="ann-type" style={{ color: 'var(--c-warning)' }}>Nhắc nhở</span>
               <h4>Sắp hết buổi học</h4>
               <p>
-                {student.renewal.reason ?? `Học viên còn ${student.remainingSessions} buổi. Vui lòng liên hệ trung tâm để tái ghi danh.`}
-                {student.renewal.suggestedCourseName && (
-                  <> Gợi ý khóa tiếp theo: <strong>{student.renewal.suggestedCourseName}</strong>.</>
-                )}
+                Học viên còn {student.remainingSessions.remainingSessions} buổi.
+                Vui lòng liên hệ trung tâm để tái ghi danh.
               </p>
             </div>
           )}
 
-          {/* Next session */}
-          {student.nextSession && (
+          {/* Schedule info */}
+          {student.schedule && (
             <div className="spark-card" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
               <div style={{
                 width: 44, height: 44, borderRadius: 'var(--r-sm)',
@@ -189,12 +185,14 @@ export function ParentDashboard() {
                 <Calendar size={20} color="var(--c-primary)" />
               </div>
               <div>
-                <p style={{ fontSize: '0.78rem', color: 'var(--c-text-muted)', fontWeight: 600 }}>Buổi học kế tiếp</p>
-                <p style={{ fontWeight: 600, color: 'var(--c-text)' }}>{student.nextSession.startTime}</p>
-                {student.nextSession.roomName && (
+                <p style={{ fontSize: '0.78rem', color: 'var(--c-text-muted)', fontWeight: 600 }}>Lịch học</p>
+                <p style={{ fontWeight: 600, color: 'var(--c-text)' }}>
+                  {student.schedule.className ?? 'Đang cập nhật'}
+                </p>
+                {student.schedule.scheduleDetails && (
                   <p style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)' }}>
-                    {student.nextSession.roomName}
-                    {student.nextSession.teacherName ? ` · ${student.nextSession.teacherName}` : ''}
+                    {student.schedule.scheduleDetails}
+                    {student.schedule.teacherName ? ` · GV: ${student.schedule.teacherName}` : ''}
                   </p>
                 )}
               </div>

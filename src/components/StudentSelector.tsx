@@ -3,9 +3,9 @@ import React, { ReactNode } from 'react';
 interface StudentSelectorProps {
   students: Array<{
     studentId: string;
-    studentName: string;
-    studentCode: string;
-    currentClassName?: string;
+    studentName: string | null;
+    studentCode: string | null;
+    className?: string | null;
   }>;
   selectedId: string;
   onSelect: (studentId: string) => void;
