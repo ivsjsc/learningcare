@@ -134,7 +134,16 @@ async function updateDeliveryStatus(deliveryId, updates) {
  * Main dispatcher: triggered when event is created in notification_events collection
  */
 exports.processNotificationEvent = onDocumentCreated(
-  'notification_events/{eventId}',
+  {
+    document: 'notification_events/{eventId}',
+    secrets: [
+      'ZALO_APP_ID',
+      'ZALO_APP_SECRET',
+      'ZALO_PROVIDER_MODE',
+      'ZALO_REAL_SEND_ENABLED',
+      'ZALO_ALLOWED_TEST_USER_IDS'
+    ],
+  },
   async (event) => {
     try {
       const eventData = event.data.data();

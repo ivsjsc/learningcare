@@ -30,7 +30,13 @@ exports.retryFailedNotificationDeliveries = onSchedule(
     region: 'asia-southeast1',
     memory: '512MiB',
     timeoutSeconds: 300,
-    secrets: ['ZALO_APP_ID', 'ZALO_APP_SECRET'],
+    secrets: [
+      'ZALO_APP_ID',
+      'ZALO_APP_SECRET',
+      'ZALO_PROVIDER_MODE',
+      'ZALO_REAL_SEND_ENABLED',
+      'ZALO_ALLOWED_TEST_USER_IDS'
+    ],
   },
   async (event) => {
     console.log('🔄 Starting retry scheduler for failed deliveries');

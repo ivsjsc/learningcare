@@ -1,69 +1,37 @@
 /**
  * LearningCare Notification Providers
- * 
- * Provider interface for sending notifications through different channels.
- * Implements InApp (Firestore) and Zalo (ZNS/ZBS) delivery.
  */
 
 import { defineSecret } from 'firebase-functions/params';
 import { getFirestore } from 'firebase-admin/firestore';
 import axios from 'axios';
 
-// Define secrets
 const ZALO_APP_ID = defineSecret('ZALO_APP_ID');
 const ZALO_APP_SECRET = defineSecret('ZALO_APP_SECRET');
-const ZALO_ACCESS_TOKEN = defineSecret('ZALO_ACCESS_TOKEN'); // Optional: pre-generated token
-const ZALO_PROVIDER_MODE = defineSecret('ZALO_PROVIDER_MODE'); // 'mock' or 'real'
+const ZALO_ACCESS_TOKEN = defineSecret('ZALO_ACCESS_TOKEN');
+const ZALO_PROVIDER_MODE = defineSecret('ZALO_PROVIDER_MODE');
+const ZALO_REAL_SEND_ENABLED = defineSecret('ZALO_REAL_SEND_ENABLED');
+const ZALO_ALLOWED_TEST_USER_IDS = defineSecret('ZALO_ALLOWED_TEST_USER_IDS');
 
-// Cache access token
 let cachedToken = null;
 let tokenExpiry = 0;
 
-// ─── Mock Mode Check ───
-
-/**
- * Check if Zalo provider is in mock mode
- * In mock mode, Zalo provider will not call real Zalo API
- * @returns {boolean}
- */
 function isMockMode() {
   const mode = ZALO_PROVIDER_MODE.value() || process.env.ZALO_PROVIDER_MODE || 'real';
-  return mode.toLowerCase() === 'mock';
+  if (mode.toLowerCase() === 'mock') return true;
+
+  const realSend = ZALO_REAL_SEND_ENABLED.value() || process.env.ZALO_REAL_SEND_ENABLED || 'false';
+  return realSend.toLowerCase() !== 'true';
 }
 
-// ─── Provider Interface (JSDoc for JS compatibility) ───
+function isUserAllowed(zaloUserId) {
+  const allowlistStr = ZALO_ALLOWED_TEST_USER_IDS.value() || process.env.ZALO_ALLOWED_TEST_USER_IDS || '';
+  if (!allowlistStr) return true;
 
-/**
- * @typedef {Object} NotificationDeliveryResult
- * @property {boolean} success
- * @property {string} [providerMessageId]
- * @property {string} [errorCode]
- * @property {string} [errorMessage]
- * @property {'inApp'|'zalo'} channel
- */
+  const allowedIds = allowlistStr.split(',').map(id => id.trim());
+  return allowedIds.includes(zaloUserId);
+}
 
-/**
- * @typedef {Object} NotificationProviderParams
- * @property {string} userId
- * @property {string} studentId
- * @property {string} eventType
- * @property {string} templateKey
- * @property {Object} templateData
- * @property {'low'|'normal'|'high'|'urgent'} priority
- */
-
-/**
- * @interface NotificationProvider
- * @method send
- * @param {NotificationProviderParams} params
- * @returns {Promise<NotificationDeliveryResult>}
- */
-
-// ─── Zalo Provider ───
-
-/**
- * @returns {Promise<string>}
- */
 async function getZaloAccessToken() {
   const now = Date.now();
   
@@ -91,17 +59,9 @@ async function getZaloAccessToken() {
   }
 }
 
-/**
- * @implements {NotificationProvider}
- */
 export class ZaloNotificationProvider {
-  /**
-   * @param {NotificationProviderParams} params
-   * @returns {Promise<NotificationDeliveryResult>}
-   */
   async send(params) {
     try {
-      // Check if in mock mode - skip real Zalo API calls
       if (isMockMode()) {
         console.log('⏭️ Zalo provider in MOCK MODE - skipping real API call');
         return {
@@ -113,8 +73,6 @@ export class ZaloNotificationProvider {
       }
 
       const db = getFirestore();
-      
-      // Look up Zalo user link
       const linkDoc = await db.collection('zaloUserLinks').doc(params.userId).get();
       
       if (!linkDoc.exists) {
@@ -128,7 +86,6 @@ export class ZaloNotificationProvider {
 
       const linkData = linkDoc.data();
       
-      // Check follow status
       if (linkData.followStatus === 'unfollowed') {
         return {
           success: false,
@@ -138,12 +95,19 @@ export class ZaloNotificationProvider {
         };
       }
 
-      // Send via UID if user is following OA
       if (linkData.zaloUserId && linkData.followStatus === 'following') {
+        if (!isUserAllowed(linkData.zaloUserId)) {
+          console.log(`⏭️ User ${linkData.zaloUserId} not in allowlist - skipping real API call`);
+          return {
+            success: false,
+            errorCode: 'ZALO_NOT_IN_ALLOWLIST',
+            errorMessage: 'User not in Zalo allowlist',
+            channel: 'zalo',
+          };
+        }
         return await this.sendViaUID(linkData.zaloUserId, params);
       }
 
-      // Fallback: send via ZBS/ZNS using phone number if template allows
       if (linkData.zaloPhoneHash) {
         return await this.sendViaPhone(linkData.zaloPhoneHash, params);
       }
@@ -165,11 +129,6 @@ export class ZaloNotificationProvider {
     }
   }
 
-  /**
-   * @param {string} zaloUserId
-   * @param {NotificationProviderParams} params
-   * @returns {Promise<NotificationDeliveryResult>}
-   */
   async sendViaUID(zaloUserId, params) {
     try {
       const accessToken = await getZaloAccessToken();
@@ -216,14 +175,7 @@ export class ZaloNotificationProvider {
     }
   }
 
-  /**
-   * @param {string} phoneHash
-   * @param {NotificationProviderParams} params
-   * @returns {Promise<NotificationDeliveryResult>}
-   */
   async sendViaPhone(phoneHash, params) {
-    // ZBS (Zalo Broadcast Service) requires phone number and approved template
-    // This is a placeholder - actual implementation depends on Zalo BSS API
     console.log('⚠️ ZBS via phone not yet implemented');
     return {
       success: false,
@@ -233,10 +185,6 @@ export class ZaloNotificationProvider {
     };
   }
 
-  /**
-   * @param {string} templateKey
-   * @returns {string|null}
-   */
   getTemplateId(templateKey) {
     const templateMap = {
       'TUITION_DUE': process.env.ZALO_TEMPLATE_TUITION_DUE || 'THONG_BAO_HOC_PHI',
@@ -255,21 +203,10 @@ export class ZaloNotificationProvider {
   }
 }
 
-// ─── InApp Provider ───
-
-/**
- * @implements {NotificationProvider}
- */
 export class InAppNotificationProvider {
-  /**
-   * @param {NotificationProviderParams} params
-   * @returns {Promise<NotificationDeliveryResult>}
-   */
   async send(params) {
     try {
       const db = getFirestore();
-      
-      // Map eventType to legacy notification type
       const typeMap = {
         'TUITION_DUE': 'tuition',
         'TUITION_PAID': 'tuition',
@@ -283,9 +220,7 @@ export class InAppNotificationProvider {
         'ACCOUNT_ACTIVATED': 'system',
       };
 
-      // Map templateKey to title/body (Vietnamese)
       const { title, body } = this.formatMessage(params.templateKey, params.templateData);
-
       const notificationRef = db.collection('familyNotifications').doc(params.userId).collection('items').doc();
       
       await notificationRef.set({
@@ -316,70 +251,31 @@ export class InAppNotificationProvider {
     }
   }
 
-  /**
-   * @param {string} templateKey
-   * @param {Object} data
-   * @returns {{title: string, body: string}}
-   */
   formatMessage(templateKey, data) {
     const studentName = data.student_name || 'Học viên';
-
     switch (templateKey) {
       case 'TUITION_DUE':
-        return {
-          title: 'Học phí sắp đến hạn',
-          body: `Học phí của ${studentName} sắp đến hạn thanh toán.`,
-        };
+        return { title: 'Học phí sắp đến hạn', body: `Học phí của ${studentName} sắp đến hạn thanh toán.` };
       case 'TUITION_PAID':
-        return {
-          title: 'Học phí đã được xác nhận',
-          body: `✅ Học phí của ${studentName} đã được xác nhận.`,
-        };
+        return { title: 'Học phí đã được xác nhận', body: `✅ Học phí của ${studentName} đã được xác nhận.` };
       case 'TUITION_OVERDUE':
-        return {
-          title: 'Học phí quá hạn',
-          body: `⚠️ Học phí của ${studentName} đã quá hạn thanh toán.`,
-        };
+        return { title: 'Học phí quá hạn', body: `⚠️ Học phí của ${studentName} đã quá hạn thanh toán.` };
       case 'ATTENDANCE_ABSENT':
-        return {
-          title: 'Vắng học',
-          body: `${studentName} vắng học ngày ${data.date || 'N/A'}.`,
-        };
+        return { title: 'Vắng học', body: `${studentName} vắng học ngày ${data.date || 'N/A'}.` };
       case 'ATTENDANCE_PRESENT':
-        return {
-          title: 'Điểm danh thành công',
-          body: `✅ ${studentName} đã điểm danh thành công!`,
-        };
+        return { title: 'Điểm danh thành công', body: `✅ ${studentName} đã điểm danh thành công!` };
       case 'ATTENDANCE_LATE':
-        return {
-          title: 'Đi học muộn',
-          body: `⏰ ${studentName} đi học muộn, check-in lúc ${data.check_in_time || 'N/A'}.`,
-        };
+        return { title: 'Đi học muộn', body: `⏰ ${studentName} đi học muộn, check-in lúc ${data.check_in_time || 'N/A'}.` };
       case 'SCHEDULE_CHANGED':
-        return {
-          title: 'Lịch học thay đổi',
-          body: `Lịch học của ${studentName} có thay đổi. Vui lòng kiểm tra.`,
-        };
+        return { title: 'Lịch học thay đổi', body: `Lịch học của ${studentName} có thay đổi. Vui lòng kiểm tra.` };
       case 'CLASS_REMINDER':
-        return {
-          title: 'Nhắc nhở lịch học',
-          body: `📚 ${studentName} có lớp học ${data.class_name || ''} vào ${data.date || ''} lúc ${data.time || ''}.`,
-        };
+        return { title: 'Nhắc nhở lịch học', body: `📚 ${studentName} có lớp học ${data.class_name || ''} vào ${data.date || ''} lúc ${data.time || ''}.` };
       case 'CMS_ANNOUNCEMENT':
-        return {
-          title: data.title || 'Thông báo từ IVS Academy',
-          body: data.body || data.message || '',
-        };
+        return { title: data.title || 'Thông báo từ IVS Academy', body: data.body || data.message || '' };
       case 'ACCOUNT_ACTIVATED':
-        return {
-          title: 'Tài khoản đã được kích hoạt',
-          body: `🎉 Tài khoản LearningCare của ${studentName} đã được kích hoạt thành công!`,
-        };
+        return { title: 'Tài khoản đã được kích hoạt', body: `🎉 Tài khoản LearningCare của ${studentName} đã được kích hoạt thành công!` };
       default:
-        return {
-          title: 'Thông báo từ IVS Academy',
-          body: data.message || 'Bạn có thông báo mới.',
-        };
+        return { title: 'Thông báo từ IVS Academy', body: data.message || 'Bạn có thông báo mới.' };
     }
   }
 }
