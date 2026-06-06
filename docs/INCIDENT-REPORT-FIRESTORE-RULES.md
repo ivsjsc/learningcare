@@ -1,27 +1,35 @@
-# Incident Report: Firestore Rules Permission Denied
+# Incident Report: Firestore Rules Permission Denied Regression
 
 ## Status
-- **Diagnosis**: Diagnosis and documentation are complete.
-- **Current State**: Production restoration requires deploying the authoritative rules from the CenterCare repository and verifying CenterCare/LearningCare read paths.
-- **Root Cause**: Regression in Firestore Rules. The production ruleset was overwritten by a restricted, testing-only ruleset from the `learningcare` repository.
+- **Diagnosis**: Documentation of root cause and recovery path completed in the learningcare repository.
+- **Root Cause**: Accidental deployment of testing-only rules from the learningcare directory.
+- **Mandatory Action**: DO NOT deploy Firestore rules, hosting, or functions from this repository. Production restoration must be performed via the authoritative CenterCare repository.
 
-## Findings
-1. **Testing-Only Rules**: The `firestore.rules` file in the `learningcare` repository contains an explicit warning:
-   > WARNING: This file is for LOCAL EMULATOR TESTING only.
-   > DO NOT deploy from learningcare/.
-   > The authoritative rules live in centercare/firestore.rules
-2. **Restricted Scope**: The `learningcare/firestore.rules` only contains "LearningCare Scoped Read Models" (e.g., `familyStudentViews`, `parentStudentLinks`). It is missing all core CenterCare collections required for the main application (e.g., `users/{uid}`, `students`, `classes`, `tuition`, `members`, `roles`).
-3. **Accidental Deployment**: A `firebase deploy --only firestore:rules` command was likely executed from the `learningcare` directory, causing the regression.
+## Incident Details
+- **Symptom**: Users receive `permission-denied` errors on both CenterCare core paths and LearningCare read paths at `https://ivscentercare.web.app/mobile`.
+- **Root Cause**: The `firestore.rules` file in the learningcare repository, which is intended for **local emulator testing only**, was accidentally deployed to production. This ruleset only includes scoped read models for parents/students and denies access to all CenterCare core collections (e.g., `users`, `students`, `classes`, `tuition`, etc.).
+- **Impact**: Full regression of Firestore security rules, blocking all administrative and core educational data access for the CenterCare application.
+
+## Repository Guardrails & Decisions
+- **Immediate Decision**: All deployments (Rules, Functions, Hosting) from the `learningcare` repository are frozen to prevent further regressions.
+- **Authoritative Source**: The production source of truth for Firestore rules is the `centercare` repository.
+- **Integrity Check**: No changes have been made to `firestore.rules`, `firebase.json`, or any runtime code in this repository as part of this incident response.
 
 ## Mandatory Recovery Procedure
-**DO NOT deploy rules from the learningcare repository.** Restoration must be performed from the authoritative CenterCare environment:
+Restoration must be performed only from the authoritative CenterCare repository:
 
-1. **Switch to CenterCare Repo**: `cd D:\IVS\Apps\PRODUCTION\centercare`
+1. **Navigate to CenterCare Repo**: `cd D:\IVS\Apps\PRODUCTION\centercare`
 2. **Update Code**: `git pull --rebase origin main`
 3. **Validate Rules**: `npm run validate:rules`
-4. **Deploy Correct Rules**: `firebase --project ivscentercare deploy --only firestore:rules`
+4. **Deploy Authority Rules**: `firebase --project ivscentercare deploy --only firestore:rules`
 
-## Verification Checklist (Post-Deployment)
-- [ ] **UI Check**: Load `https://ivscentercare.web.app/mobile` and verify it loads without `permission-denied`.
-- [ ] **Core Data Check**: Confirm access to Dashboard, Students, Classes, Tuition, and Members.
-- [ ] **LearningCare Check**: Confirm scoped views like `familyStudentViews` and `parentStudentLinks` are still accessible.
+## Post-Deployment Verification Checklist
+- [ ] **CenterCare Core Paths**: Verify `users/{uid}`, `students`, `classes`, `tuition`, `members`, and `roles` are readable by authorized users.
+- [ ] **LearningCare Scoped Paths**: Verify `familyStudentViews`, `parentStudentLinks`, `studentScheduleViews`, and `studentLearningPaths` are accessible via the portal.
+- [ ] **Notification Systems**: Verify `notification_events` and `notification_deliveries` load correctly on the dashboard.
+- [ ] **No Write Regressions**: Confirm that restricted collections remain write-protected as per security requirements.
+
+## Prevention Plan
+1. **Rule Labelling**: The `firestore.rules` in learningcare is already marked with a WARNING block. Maintain this warning and ensure all developers are aware.
+2. **Block Accidental Deploy**: Investigating CI/CD or CLI pre-deploy hooks to block rule deployments from this repository to the production project.
+3. **Documentation**: This incident report is the authoritative guide for future recovery and serves as a guardrail.
