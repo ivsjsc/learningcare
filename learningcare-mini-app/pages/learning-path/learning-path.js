@@ -3,49 +3,30 @@ import api from '../../utils/api';
 
 Page({
   data: {
-    learningPath: {
-      currentLevel: '',
-      levelProgress: 0,
-      totalLessons: 0,
-      completedLessons: 0,
-      milestones: [],
-      currentLessons: [],
-      recommendations: [],
-    },
+    student: null,
+    loading: true,
   },
 
   async onLoad() {
-    await this.loadLearningPathData();
+    await this.loadLearningPath();
   },
 
-  async loadLearningPathData() {
-    const { firebaseUid } = app.globalData;
-    if (!firebaseUid) return;
-
+  async loadLearningPath() {
+    this.setData({ loading: true });
     try {
-      const response = await api.getLearningPath(firebaseUid);
+      const res = await api.getParentDashboard(app.globalData.selectedStudentId);
       
-      if (response.success) {
+      if (res && res.success && res.data.dashboard) {
         this.setData({
-          learningPath: response.data,
+          student: res.data.dashboard,
+          loading: false,
         });
+      } else {
+        this.setData({ loading: false });
       }
     } catch (error) {
-      console.error('Failed to load learning path data:', error);
+      console.error('Failed to load learning path:', error);
+      this.setData({ loading: false });
     }
-  },
-
-  onLessonTap(e) {
-    const lessonId = e.currentTarget.dataset.id;
-    
-    // Navigate to lesson detail or start lesson
-    console.log('Start lesson:', lessonId);
-    
-    // For now, show alert
-    za.showModal({
-      title: 'Bắt đầu bài học',
-      content: `Bài học ID: ${lessonId}`,
-      showCancel: false,
-    });
   },
 });

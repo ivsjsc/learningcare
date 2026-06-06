@@ -3,7 +3,9 @@ import api from '../../utils/api';
 
 Page({
   data: {
-    tuition: {},
+    summary: {},
+    invoices: [],
+    loading: true,
   },
 
   async onLoad() {
@@ -11,19 +13,23 @@ Page({
   },
 
   async loadTuitionData() {
-    const { firebaseUid } = app.globalData;
-    if (!firebaseUid) return;
-
+    this.setData({ loading: true });
     try {
-      const response = await api.getTuition(firebaseUid);
+      const res = await api.getParentDashboard(app.globalData.selectedStudentId);
       
-      if (response.success) {
+      if (res && res.success && res.data.dashboard) {
+        const dash = res.data.dashboard;
         this.setData({
-          tuition: response.data,
+          summary: dash.tuitionSummary || {},
+          invoices: dash.recentInvoices || [],
+          loading: false,
         });
+      } else {
+        this.setData({ loading: false });
       }
     } catch (error) {
       console.error('Failed to load tuition data:', error);
+      this.setData({ loading: false });
     }
   },
 });

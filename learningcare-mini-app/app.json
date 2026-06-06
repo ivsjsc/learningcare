@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/index/index",
+    "pages/login/login",
     "pages/notifications/notifications",
     "pages/dashboard/dashboard",
     "pages/tuition/tuition",
@@ -23,20 +24,20 @@
       {
         "pagePath": "pages/index/index",
         "text": "Trang chủ",
-        "iconPath": "images/home.png",
-        "selectedIconPath": "images/home-active.png"
+        "iconPath": "images/home.svg",
+        "selectedIconPath": "images/home-active.svg"
       },
       {
         "pagePath": "pages/notifications/notifications",
         "text": "Thông báo",
-        "iconPath": "images/bell.png",
-        "selectedIconPath": "images/bell-active.png"
+        "iconPath": "images/bell.svg",
+        "selectedIconPath": "images/bell-active.svg"
       },
       {
         "pagePath": "pages/dashboard/dashboard",
         "text": "Tổng quan",
-        "iconPath": "images/dashboard.png",
-        "selectedIconPath": "images/dashboard-active.png"
+        "iconPath": "images/dashboard.svg",
+        "selectedIconPath": "images/dashboard-active.svg"
       }
     ]
   },
