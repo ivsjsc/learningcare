@@ -23,7 +23,10 @@ export interface LinkedStudentSummary {
   classes: ClassEntry[];
   summary: DashboardSummary;
 
-
+  // Enhanced tuition data (from backend projection)
+  tuitionSummary: LearningCareTuitionSummary | null;
+  recentInvoices: LearningCareInvoiceRecord[];
+  recentPayments: LearningCarePaymentRecord[];
 
   // Metadata
   permissions: Record<string, unknown> | null;
@@ -137,6 +140,68 @@ export interface DashboardSummary {
   unpaidTuitionCount: number;
   hasMissingTuitionPrice: boolean;
   hasMissingSchedule: boolean;
+}
+
+// ─── Enhanced Tuition Data (from backend projection) ───
+
+export interface LearningCareTuitionSummary {
+  totalRecords: number;
+  totalAmount: number;
+  totalPaid: number;
+  totalRemaining: number;
+  overdueAmount: number;
+  unpaidCount: number;
+  partialCount: number;
+  overdueCount: number;
+  paidCount: number;
+  oldestUnpaid: string | null;
+  latestPayment: string | null;
+  currency: string;
+  latestInvoiceId: string | null;
+  latestInvoiceCode: string | null;
+  latestDueDate: string | null;
+  updatedAt: string | null;
+}
+
+export interface LearningCareInvoiceRecord {
+  id: string | null;
+  invoiceCode: string | null;
+  title: string | null;
+  billingPeriod: string | null;
+  month: number | null;
+  year: number | null;
+  status: string | null;
+  totalAmount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  dueDate: string | null;
+  issuedAt: string | null;
+  registrationDate: string | null;
+  paidAt: string | null;
+  className: string | null;
+  classId: string | null;
+  sessionsCount: number;
+  ratePerSession: number;
+  createdAt: string | null;
+}
+
+export interface LearningCarePaymentRecord {
+  paymentId: string | null;
+  tuitionId: string | null;
+  invoiceId: string | null;
+  invoiceCode: string | null;
+  receiptCode: string | null;
+  paidAt: string | null;
+  amount: number;
+  paidAmount: number;
+  totalAmount: number;
+  method: string | null;
+  paymentMethod: string | null;
+  month: number | null;
+  year: number | null;
+  className: string | null;
+  classId: string | null;
+  status: string | null;
 }
 
 // ─── CMS content ───
