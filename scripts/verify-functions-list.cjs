@@ -75,12 +75,25 @@ const EXPECTED_FUNCTIONS = [
   'notifyAchievement',
 ];
 
+function getFirebaseCommand() {
+  // Try local node_modules first
+  const localFirebase = path.join(process.cwd(), 'node_modules', '.bin', 'firebase');
+  if (fs.existsSync(localFirebase)) {
+    return localFirebase;
+  }
+  // Fallback to global
+  return 'firebase';
+}
+
 function getDeployedFunctions() {
   console.log('📡 Fetching deployed functions list...');
   
+  const firebaseCmd = getFirebaseCommand();
+
   try {
-    const output = execSync('firebase functions:list', {
+    const output = execSync(`${firebaseCmd} functions:list`, {
       encoding: 'utf8',
+      env: { ...process.env, PATH: process.env.PATH + ':' + path.join(process.cwd(), 'node_modules', '.bin') }
     });
     
     // Strip ANSI color codes
@@ -104,20 +117,29 @@ function getDeployedFunctions() {
     }
     
     if (functions.length === 0) {
-      console.error('❌ No functions found in output');
-      console.log('Raw output sample:', stripped.substring(0, 500));
-      process.exit(1);
+      console.warn('⚠️  No functions parsed from output. This might be due to authentication or project selection.');
+      console.log('Raw output sample (first 200 chars):', stripped.substring(0, 200));
+      // Instead of exiting, we'll return empty to show what's missing
+      return [];
     }
     
     return functions.sort();
   } catch (error) {
     console.error('❌ Failed to fetch functions list:', error.message);
-    process.exit(1);
+    if (error.stdout) console.log('Stdout:', error.stdout);
+    if (error.stderr) console.error('Stderr:', error.stderr);
+    return null;
   }
 }
 
 function verifyFunctions() {
   const deployed = getDeployedFunctions();
+
+  if (deployed === null) {
+    console.error('🚨 Could not retrieve functions list. Please ensure you are logged in (firebase login) and have selected the correct project (firebase use).');
+    process.exit(1);
+  }
+
   const expected = EXPECTED_FUNCTIONS.sort();
   
   console.log(`\n📊 Verification Results:`);
@@ -137,7 +159,7 @@ function verifyFunctions() {
     missing.forEach(fn => console.error(`   - ${fn}`));
     console.error('');
     exitCode |= 1;
-  } else {
+  } else if (expected.length > 0 && deployed.length > 0) {
     console.log('✅ All expected functions are deployed');
   }
   
@@ -146,14 +168,16 @@ function verifyFunctions() {
     unexpected.forEach(fn => console.warn(`   + ${fn}`));
     console.warn('');
     exitCode |= 2;
-  } else {
+  } else if (deployed.length > 0) {
     console.log('✅ No unexpected functions');
   }
   
   console.log('');
   
-  if (exitCode === 0) {
+  if (exitCode === 0 && deployed.length > 0) {
     console.log('🎉 Verification PASSED - All functions match expected list');
+  } else if (deployed.length === 0) {
+    console.error('🚨 Verification FAILED - No functions found.');
   } else {
     console.error('🚨 Verification FAILED');
     if (exitCode & 1) {
