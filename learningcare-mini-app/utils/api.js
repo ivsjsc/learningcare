@@ -1,81 +1,110 @@
-const BASE_URL = 'https://learningcare-api.cloudfunctions.net';
+/**
+ * LearningCare API Client for Zalo Mini App
+ *
+ * Adapts Zalo Mini App requests to Firebase Unified Callables.
+ * Region: asia-southeast1
+ */
+
+const BASE_URL = 'https://asia-southeast1-ivscentercare.cloudfunctions.net';
 
 class ApiClient {
   constructor() {
     this.baseUrl = BASE_URL;
+    this.idToken = null;
   }
 
-  async request(endpoint, options = {}) {
-    const url = `${this.baseUrl}${endpoint}`;
+  /**
+   * Set the Firebase ID Token for authenticated requests
+   * @param {string} token
+   */
+  setToken(token) {
+    this.idToken = token;
+  }
+
+  /**
+   * Call a Firebase Callable Function
+   * @param {string} functionName
+   * @param {Object} data
+   */
+  async callFunction(functionName, data = {}) {
+    const url = `${this.baseUrl}/${functionName}`;
     
+    const headers = {
+      'Content-Type': 'application/json',
+    };
+
+    if (this.idToken) {
+      headers['Authorization'] = `Bearer ${this.idToken}`;
+    }
+
     try {
+      // Using global fetch (supported in Zalo Mini App environment)
       const response = await fetch(url, {
-        method: options.method || 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          ...options.headers,
-        },
-        body: options.body ? JSON.stringify(options.body) : undefined,
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify({ data }),
       });
 
-      const data = await response.json();
-      
+      const json = await response.json();
+
       if (!response.ok) {
-        throw new Error(data.error || 'API request failed');
+        const error = json.error || { message: 'Unknown error', status: 'INTERNAL' };
+        throw new Error(error.message || 'API request failed');
       }
 
-      return data;
+      // Firebase Callable returns result in 'result' field
+      return json.result;
     } catch (error) {
-      console.error(`API Error [${endpoint}]:`, error.message);
+      console.error(`API Error [${functionName}]:`, error.message);
       throw error;
     }
   }
 
-  // Map Zalo user to Firebase UID
-  async mapZaloUser(zaloUserId) {
-    return this.request(`/miniApp/mapUser/${zaloUserId}`);
-  }
+  // --- Auth & Account Linking ---
 
-  // Get student summary for home page
-  async getStudentSummary(firebaseUid) {
-    return this.request(`/miniApp/data/${firebaseUid}`);
-  }
-
-  // Get notifications
-  async getNotifications(firebaseUid, limit = 20) {
-    return this.request(`/miniApp/notifications/${firebaseUid}?limit=${limit}`);
-  }
-
-  // Mark notification as read
-  async markNotificationRead(firebaseUid, notificationId) {
-    return this.request(`/miniApp/notifications/${firebaseUid}/${notificationId}/read`, {
-      method: 'POST',
+  async linkZaloAccount(zaloUserId, tenantId, parentId = null, studentId = null) {
+    return this.callFunction('linkZaloAccount', {
+      zaloUserId,
+      tenantId,
+      parentId,
+      studentId
     });
   }
 
-  // Get detailed student info
-  async getStudentDetails(firebaseUid) {
-    return this.request(`/miniApp/student/${firebaseUid}`);
+  async getZaloUserLink() {
+    return this.callFunction('getZaloUserLink');
   }
 
-  // Get attendance summary
-  async getAttendance(firebaseUid) {
-    return this.request(`/miniApp/attendance/${firebaseUid}`);
+  // --- Dashboards & Data ---
+
+  async getParentDashboard(studentId = null) {
+    return this.callFunction('getLearningCareParentDashboard', { studentId });
   }
 
-  // Get tuition info
-  async getTuition(firebaseUid) {
-    return this.request(`/miniApp/tuition/${firebaseUid}`);
+  async getStudentDashboard(studentId = null) {
+    return this.callFunction('getLearningCareStudentDashboard', { studentId });
   }
 
-  // Get learning path
-  async getLearningPath(firebaseUid) {
-    return this.request(`/miniApp/learning-path/${firebaseUid}`);
+  async getPortalSnapshot() {
+    return this.callFunction('getLearningCarePortalSnapshot');
   }
 
-  // Get schedule
-  async getSchedule(firebaseUid, tab = 'upcoming') {
-    return this.request(`/miniApp/schedule/${firebaseUid}?tab=${tab}`);
+  // --- Notifications ---
+
+  async getNotificationPreferences() {
+    return this.callFunction('getNotificationPreferences');
+  }
+
+  async updateNotificationPreferences(updates) {
+    return this.callFunction('updateNotificationPreferences', updates);
+  }
+
+  // --- Legacy Mappings (if needed for compatibility during transition) ---
+
+  async getStudentSummary(studentId) {
+    // Maps to Parent Dashboard for a specific student
+    const res = await this.getParentDashboard(studentId);
+    return res;
   }
 }
 

@@ -3,90 +3,88 @@ import api from '../../utils/api';
 
 Page({
   data: {
-    student: {},
-    parentName: '',
+    isLoggedIn: false,
+    student: null,
     students: [],
     selectedStudentIndex: 0,
+    parentName: '',
     unreadCount: 0,
-    recentNotifications: [],
-    today: {},
-    currentLesson: '',
-    nextClass: '',
-  },
-
-  computed: {
-    studentNameInitial() {
-      const name = this.data.students[this.data.selectedStudentIndex]?.name || '';
-      return name.charAt(0).toUpperCase() || '?';
-    }
+    loading: true,
   },
 
   async onLoad() {
-    await this.loadStudentData();
+    this.checkLoginStatus();
   },
 
   async onShow() {
-    // Refresh data when page is shown
-    await this.loadStudentData();
+    if (app.globalData.isLoggedIn) {
+      await this.loadData();
+    }
   },
 
-  async loadStudentData() {
-    const { firebaseUid } = app.globalData;
-    if (!firebaseUid) {
-      console.error('No firebaseUid available');
-      return;
+  checkLoginStatus() {
+    const isLoggedIn = app.globalData.isLoggedIn;
+    this.setData({ isLoggedIn, loading: !isLoggedIn });
+    if (!isLoggedIn) {
+      // za.navigate({ url: '/pages/login/login' }); // Navigate to login if not logged in
+    } else {
+      this.loadData();
     }
+  },
 
+  async loadData() {
+    this.setData({ loading: true });
     try {
-      const response = await api.getStudentSummary(firebaseUid);
+      // Get parent dashboard data (list of students or specific student)
+      const res = await api.getParentDashboard(app.globalData.selectedStudentId);
       
-      if (response.success) {
-        const data = response.data;
-        
-        this.setData({
-          student: data,
-          parentName: data.parentName || 'Phụ huynh',
-          students: data.students || [data],
-          unreadCount: data.unreadNotifications || 0,
-          recentNotifications: (data.notifications || []).slice(0, 3),
-          today: data.today || {},
-          currentLesson: data.currentLesson || '',
-          nextClass: data.nextClass || '',
-        });
+      if (res && res.success) {
+        if (res.data.students) {
+          // List mode - multiple students
+          this.setData({
+            students: res.data.students,
+            isLoggedIn: true,
+            loading: false
+          });
+
+          // Auto-select first student if none selected
+          if (!app.globalData.selectedStudentId && res.data.students.length > 0) {
+            this.selectStudent(0);
+          }
+        } else if (res.data.dashboard) {
+          // Detail mode - specific student data
+          const dash = res.data.dashboard;
+          this.setData({
+            student: dash,
+            parentName: res.data.parentName || 'Phụ huynh',
+            unreadCount: dash.unreadNotifications || 0,
+            loading: false
+          });
+        }
       }
     } catch (error) {
-      console.error('Failed to load student data:', error);
+      console.error('Failed to load data:', error);
+      this.setData({ loading: false });
+    }
+  },
+
+  selectStudent(index) {
+    const student = this.data.students[index];
+    if (student) {
+      this.setData({ selectedStudentIndex: index });
+      app.globalData.selectedStudentId = student.studentId;
+      this.loadData();
     }
   },
 
   onStudentChange(e) {
-    const index = e.detail.value;
-    this.setData({ selectedStudentIndex: index });
-    app.globalData.selectedStudentIndex = index;
-    this.loadStudentData();
+    this.selectStudent(e.detail.value);
   },
 
-  goToDashboard() {
-    za.navigate({ url: '/pages/dashboard/dashboard' });
-  },
-
-  goToAttendance() {
-    za.navigate({ url: '/pages/attendance/attendance' });
-  },
-
-  goToTuition() {
-    za.navigate({ url: '/pages/tuition/tuition' });
-  },
-
-  goToLearningPath() {
-    za.navigate({ url: '/pages/learning-path/learning-path' });
-  },
-
-  goToSchedule() {
-    za.navigate({ url: '/pages/schedule/schedule' });
-  },
-
-  goToNotifications() {
-    za.navigate({ url: '/pages/notifications/notifications' });
-  },
+  // Navigation methods
+  goToDashboard() { za.navigate({ url: '/pages/dashboard/dashboard' }); },
+  goToAttendance() { za.navigate({ url: '/pages/attendance/attendance' }); },
+  goToTuition() { za.navigate({ url: '/pages/tuition/tuition' }); },
+  goToLearningPath() { za.navigate({ url: '/pages/learning-path/learning-path' }); },
+  goToNotifications() { za.navigate({ url: '/pages/notifications/notifications' }); },
 });

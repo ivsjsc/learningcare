@@ -7,6 +7,7 @@ Page({
     records: [],
     filteredRecords: [],
     activeTab: 'all',
+    loading: true,
   },
 
   async onLoad() {
@@ -14,29 +15,34 @@ Page({
   },
 
   async loadAttendanceData() {
-    const { firebaseUid } = app.globalData;
-    if (!firebaseUid) return;
-
+    this.setData({ loading: true });
     try {
-      const response = await api.getAttendance(firebaseUid);
+      const res = await api.getParentDashboard(app.globalData.selectedStudentId);
       
-      if (response.success) {
-        const data = response.data;
+      if (res && res.success && res.data.dashboard) {
+        const dash = res.data.dashboard;
+        const att = dash.attendance || { total: 0, present: 0, absent: 0, late: 0, excused: 0, recent: [] };
         
         this.setData({
           attendance: {
-            totalSessions: data.totalSessions || 0,
-            attendedSessions: data.attendedSessions || 0,
-            absentSessions: data.absentSessions || 0,
-            attendanceRate: data.attendanceRate || 0,
+            totalSessions: att.total || 0,
+            present: att.present || 0,
+            absent: att.absent || 0,
+            late: att.late || 0,
+            excused: att.excused || 0,
+            attendanceRate: att.total > 0 ? Math.round((att.present / att.total) * 100) : 0,
           },
-          records: data.records || [],
+          records: att.recent || [],
+          loading: false,
         });
         
         this.filterRecords();
+      } else {
+        this.setData({ loading: false });
       }
     } catch (error) {
       console.error('Failed to load attendance data:', error);
+      this.setData({ loading: false });
     }
   },
 
@@ -45,10 +51,10 @@ Page({
     
     let filtered = records;
     
-    if (activeTab === 'attended') {
-      filtered = records.filter(r => r.status === 'attended');
+    if (activeTab === 'present') {
+      filtered = records.filter(r => String(r.status).toLowerCase() === 'present');
     } else if (activeTab === 'absent') {
-      filtered = records.filter(r => r.status === 'absent');
+      filtered = records.filter(r => String(r.status).toLowerCase() === 'absent');
     }
     
     this.setData({ filteredRecords: filtered });

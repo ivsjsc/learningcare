@@ -9,9 +9,7 @@
     "preview": "echo 'Preview via Zalo Mini App Simulator'",
     "deploy": "echo 'Deploy via Zalo Developer Console'"
   },
-  "dependencies": {
-    "@zalo-mini-app/api": "^1.0.0"
-  },
+  "dependencies": {},
   "devDependencies": {},
   "keywords": [
     "zalo",

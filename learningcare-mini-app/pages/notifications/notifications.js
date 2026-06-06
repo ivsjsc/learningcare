@@ -7,6 +7,7 @@ Page({
     filteredNotifications: [],
     unreadCount: 0,
     activeTab: 'all',
+    loading: true,
   },
 
   async onLoad() {
@@ -14,25 +15,34 @@ Page({
   },
 
   async loadNotifications() {
-    const { firebaseUid } = app.globalData;
-    if (!firebaseUid) return;
-
+    this.setData({ loading: true });
     try {
-      const response = await api.getNotifications(firebaseUid, 50);
+      // In the new system, notifications are part of the dashboard or a separate delivery collection
+      // For now we try to get from the dashboard or fallback to an empty list
+      const res = await api.getParentDashboard(app.globalData.selectedStudentId);
       
-      if (response.success) {
-        const notifs = response.data;
-        const unreadCount = notifs.filter(n => !n.read).length;
+      if (res && res.success && res.data.dashboard) {
+        const dash = res.data.dashboard;
+        // In the unified system, notifications might be in a separate collection or
+        // we might need a dedicated callable. Since we don't have a dedicated
+        // 'getNotifications' callable yet in the 55/55 list, we use the ones
+        // embedded in the dashboard if any.
+        const notifs = dash.recentNotifications || [];
+        const unreadCount = dash.unreadNotifications || 0;
         
         this.setData({
           notifications: notifs,
           unreadCount,
+          loading: false,
         });
         
         this.filterNotifications();
+      } else {
+        this.setData({ loading: false });
       }
     } catch (error) {
       console.error('Failed to load notifications:', error);
+      this.setData({ loading: false });
     }
   },
 
@@ -43,8 +53,6 @@ Page({
     
     if (activeTab === 'unread') {
       filtered = notifications.filter(n => !n.read);
-    } else if (activeTab === 'tuition') {
-      filtered = notifications.filter(n => n.type === 'tuition');
     }
     
     this.setData({ filteredNotifications: filtered });
@@ -57,46 +65,13 @@ Page({
   },
 
   async onNotifTap(e) {
+    // Note: Marking as read would require a new callable or updating via Firestore
+    // For now we just navigate
     const notifId = e.currentTarget.dataset.id;
     const notif = this.data.notifications.find(n => n.id === notifId);
     
-    if (!notif.read) {
-      // Mark as read
-      const { firebaseUid } = app.globalData;
-      try {
-        await api.markNotificationRead(firebaseUid, notifId);
-        
-        // Update local state
-        const notifications = this.data.notifications.map(n => 
-          n.id === notifId ? { ...n, read: true } : n
-        );
-        
-        this.setData({
-          notifications,
-          unreadCount: this.data.unreadCount - 1,
-        });
-        
-        this.filterNotifications();
-      } catch (error) {
-        console.error('Failed to mark notification as read:', error);
-      }
-    }
-    
-    // Navigate if has action
-    if (notif.actionUrl) {
+    if (notif && notif.actionUrl) {
       za.navigate({ url: notif.actionUrl });
-    }
-  },
-
-  onActionTap(e) {
-    const { action, notifId } = e.currentTarget.dataset;
-    
-    // Mark as read
-    this.onNotifTap({ currentTarget: { dataset: { id: notifId } } });
-    
-    // Execute action
-    if (action.url) {
-      za.navigate({ url: action.url });
     }
   },
 });
