@@ -76,6 +76,20 @@ firebase --project ivscentercare deploy --only firestore:rules
 
 Do not run recovery from this `learningcare` repository.
 
+## Repository Integrity Verification
+
+This incident report is documentation-only guardrail work in the `learningcare` repository.
+
+Verified unchanged in this repository:
+
+- `firestore.rules`
+- `firebase.json`
+- Firebase deployment configuration
+- Functions source/configuration
+- Hosting source/configuration
+
+No deployments were performed from this repository as part of this documentation update.
+
 ## Explicit Non-Actions in This Repository
 
 Do not perform any of the following from `learningcare`:
