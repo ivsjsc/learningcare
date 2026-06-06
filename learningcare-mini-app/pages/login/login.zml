@@ -1,0 +1,25 @@
+<view class="container">
+  <view class="login-header">
+    <image class="logo" src="/public/logo.png" mode="aspectFit"></image>
+    <text class="title">Đăng nhập LearningCare</text>
+    <text class="subtitle">Sử dụng tài khoản IVS để tiếp tục</text>
+  </view>
+
+  <view class="login-form">
+    <view class="input-group">
+      <text class="label">Email / Mã học viên</text>
+      <input class="input" placeholder="Nhập email hoặc mã học viên" bindinput="onEmailInput" />
+    </view>
+
+    <view class="input-group">
+      <text class="label">Mật khẩu</text>
+      <input class="input" password placeholder="Nhập mật khẩu" bindinput="onPasswordInput" />
+    </view>
+
+    <button class="btn-login" bindtap="handleLogin">Đăng nhập</button>
+  </view>
+
+  <view class="login-footer">
+    <text class="help-text">Gặp sự cố khi đăng nhập? Liên hệ trung tâm</text>
+  </view>
+</view>

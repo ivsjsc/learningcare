@@ -3,15 +3,8 @@ import api from '../../utils/api';
 
 Page({
   data: {
-    student: {},
-    recentActivity: [],
-  },
-
-  computed: {
-    studentNameInitial() {
-      const name = this.data.student.name || '';
-      return name.charAt(0).toUpperCase() || '?';
-    }
+    student: null,
+    loading: true,
   },
 
   async onLoad() {
@@ -19,20 +12,25 @@ Page({
   },
 
   async loadDashboardData() {
-    const { firebaseUid } = app.globalData;
-    if (!firebaseUid) return;
-
+    this.setData({ loading: true });
     try {
-      const response = await api.getStudentDetails(firebaseUid);
+      const res = await api.getParentDashboard(app.globalData.selectedStudentId);
       
-      if (response.success) {
+      if (res && res.success && res.data.dashboard) {
         this.setData({
-          student: response.data,
-          recentActivity: response.data.recentActivity || [],
+          student: res.data.dashboard,
+          loading: false,
         });
+      } else {
+        this.setData({ loading: false });
       }
     } catch (error) {
       console.error('Failed to load dashboard data:', error);
+      this.setData({ loading: false });
     }
   },
+
+  onRefresh() {
+    this.loadDashboardData();
+  }
 });
