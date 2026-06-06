@@ -19,7 +19,6 @@ import { useLearningCareAuth } from '../features/auth/AuthContext';
 import {
   getStudentSelfView,
   getStudentRewardPoints,
-  getParentStudentViews,
 } from '../services/familyDataService';
 import type { LinkedStudentSummary, StudentRewardPoints } from '../types/learningcare';
 
@@ -52,19 +51,10 @@ export function StudentFeatures() {
 
     const loadData = async () => {
       try {
-        let studentId: string | null = null;
-
-        // Load student view based on role
-        if (role === 'STUDENT') {
-          const view = await getStudentSelfView(user.uid);
-          studentId = view?.studentId || null;
-          setStudent(view);
-        } else {
-          // Parent role - use first linked student
-          const views = await getParentStudentViews(user.uid);
-          studentId = views[0]?.studentId || null;
-          setStudent(views[0] || null);
-        }
+        // Student role - load self view
+        const view = await getStudentSelfView(user.uid);
+        const studentId = view?.studentId || null;
+        setStudent(view);
 
         // Load reward points if we have a student
         if (studentId) {
@@ -79,7 +69,7 @@ export function StudentFeatures() {
     };
 
     loadData();
-  }, [user, role]);
+  }, [user]);
 
   if (loading) {
     return (
