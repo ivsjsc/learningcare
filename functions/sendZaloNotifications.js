@@ -12,8 +12,18 @@
 
 import { defineSecret } from 'firebase-functions/params';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { InAppNotificationProvider } from './notificationProviders.js';
+
+// Initialize Firebase Admin (lazy - only once)
+let appInitialized = false;
+function ensureInitialized() {
+  if (!appInitialized) {
+    initializeApp();
+    appInitialized = true;
+  }
+}
 
 // Lazy initialization
 const inAppProvider = new InAppNotificationProvider();
@@ -23,6 +33,7 @@ const inAppProvider = new InAppNotificationProvider();
  * @returns {import('firebase-admin/firestore').Firestore}
  */
 function getDb() {
+  ensureInitialized();
   return getFirestore();
 }
 

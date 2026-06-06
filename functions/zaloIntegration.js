@@ -15,10 +15,20 @@
 
 import { onCall } from 'firebase-functions/v2/https';
 import { HttpsError } from 'firebase-functions/v2/https';
+import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { defineSecret } from 'firebase-functions/params';
 import crypto from 'crypto';
 import axios from 'axios';
+
+// Initialize Firebase Admin (lazy - only once)
+let appInitialized = false;
+function ensureInitialized() {
+  if (!appInitialized) {
+    initializeApp();
+    appInitialized = true;
+  }
+}
 
 // Firebase Admin auto-initialized by Functions SDK (lazy)
 
@@ -27,6 +37,7 @@ import axios from 'axios';
  * @returns {import('firebase-admin/firestore').Firestore}
  */
 function getDb() {
+  ensureInitialized();
   return getFirestore();
 }
 

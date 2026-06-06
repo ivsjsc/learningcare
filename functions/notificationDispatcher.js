@@ -12,9 +12,19 @@
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { onCall } from 'firebase-functions/v2/https';
 import { HttpsError } from 'firebase-functions/v2/https';
+import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { createHash } from 'crypto';
 import { ZaloNotificationProvider, InAppNotificationProvider } from './notificationProviders.js';
+
+// Initialize Firebase Admin (lazy - only once)
+let appInitialized = false;
+function ensureInitialized() {
+  if (!appInitialized) {
+    initializeApp();
+    appInitialized = true;
+  }
+}
 
 // Lazy initialization - getFirestore() called inside functions
 const zaloProvider = new ZaloNotificationProvider();
@@ -25,6 +35,7 @@ const inAppProvider = new InAppNotificationProvider();
  * @returns {import('firebase-admin/firestore').Firestore}
  */
 function getDb() {
+  ensureInitialized();
   return getFirestore();
 }
 
@@ -337,7 +348,7 @@ export const processNotificationEvent = onDocumentCreated(
     region: 'asia-southeast1',
     memory: '512MiB',
     timeoutSeconds: 120,
-    secrets: ['ZALO_APP_ID', 'ZALO_APP_SECRET'],
+    secrets: ['ZALO_APP_ID', 'ZALO_APP_SECRET', 'ZALO_PROVIDER_MODE'],
   },
   async (event) => {
     const snapshot = event.data;
