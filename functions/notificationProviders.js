@@ -26,9 +26,9 @@ function isMockMode() {
 
 function isUserAllowed(zaloUserId) {
   const allowlistStr = ZALO_ALLOWED_TEST_USER_IDS.value() || process.env.ZALO_ALLOWED_TEST_USER_IDS || '';
-  if (!allowlistStr) return true;
+  if (!allowlistStr) return false; // Restrictive: empty allowlist means NO ONE is allowed
 
-  const allowedIds = allowlistStr.split(',').map(id => id.trim());
+  const allowedIds = allowlistStr.split(',').map(id => id.trim()).filter(id => id.length > 0);
   return allowedIds.includes(zaloUserId);
 }
 
@@ -63,11 +63,11 @@ export class ZaloNotificationProvider {
   async send(params) {
     try {
       if (isMockMode()) {
-        console.log('⏭️ Zalo provider in MOCK MODE - skipping real API call');
+        console.log('⏭️ Zalo provider in SIMULATION MODE - skipping real API call');
         return {
           success: false,
-          errorCode: 'ZALO_MOCK_MODE',
-          errorMessage: 'Zalo provider is in mock mode - real API calls disabled',
+          errorCode: 'ZALO_SIMULATION_MODE',
+          errorMessage: 'Zalo provider is in simulation mode - real API calls disabled',
           channel: 'zalo',
         };
       }

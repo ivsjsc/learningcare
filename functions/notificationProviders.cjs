@@ -26,7 +26,7 @@ function isMockMode() {
 
 function isUserAllowed(zaloUserId) {
   const allowlistStr = ZALO_ALLOWED_TEST_USER_IDS.value() || process.env.ZALO_ALLOWED_TEST_USER_IDS || '';
-  if (!allowlistStr) return true; // If empty, allow all (guarded by REAL_SEND_ENABLED)
+  if (!allowlistStr) return false; // Restrictive: empty allowlist means NO ONE is allowed
 
   const allowedIds = allowlistStr.split(',').map(id => id.trim()).filter(id => id.length > 0);
   return allowedIds.includes(zaloUserId);
