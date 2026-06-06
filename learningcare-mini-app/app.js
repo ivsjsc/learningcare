@@ -77,7 +77,7 @@ App({
     // For this implementation, we'll placeholder the logic.
     console.log('Attempting login for:', email);
 
-    // Simulation login for now - in production this would be firebase.auth().signInWithEmailAndPassword
+    // Mock login for now - in production this would be firebase.auth().signInWithEmailAndPassword
     // and then setting the token to api.setToken(token)
 
     // After login:
