@@ -251,5 +251,51 @@ service cloud.firestore {
       );
       allow write: if false;
     }
+
+    // LEARNINGCARE NOTIFICATION CORE
+    // notificationEvents: created by Cloud Functions, read by users for audit
+    match /notificationEvents/{eventId} {
+      allow read: if request.auth != null
+        && (
+          resource.data.userId == request.auth.uid
+          || canReadLearningCareStudentInTenant(
+            resource.data.studentId,
+            resource.data.keys().hasAny(['sourceTenantId']) ? resource.data.sourceTenantId : null
+          )
+        );
+      allow write: if false; // Only Cloud Functions/Admin SDK
+    }
+
+    // notificationDeliveries: created by Cloud Functions, read by users for delivery status
+    match /notificationDeliveries/{deliveryId} {
+      allow read: if request.auth != null
+        && resource.data.userId == request.auth.uid;
+      allow write: if false; // Only Cloud Functions/Admin SDK
+    }
+
+    // notificationPreferences: users can read/update their own preferences
+    match /notificationPreferences/{userId} {
+      allow read: if request.auth != null
+        && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'userId',
+          'channels',
+          'eventTypes',
+          'updatedAt'
+        ])
+        && request.resource.data.channels.keys().hasOnly(['inApp', 'zalo'])
+        && request.resource.data.channels.inApp is bool
+        && request.resource.data.channels.zalo is bool;
+      allow delete: if false;
+    }
+
+    // zaloUserLinks: users can read their own link, create/update via Cloud Functions
+    match /zaloUserLinks/{firebaseUid} {
+      allow read: if request.auth != null
+        && request.auth.uid == firebaseUid;
+      allow write: if false; // Only Cloud Functions/Admin SDK
+    }
   }
 }

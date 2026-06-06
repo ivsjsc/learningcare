@@ -6,6 +6,7 @@ import { RequireLearningCareRole } from '../features/auth/RequireLearningCareRol
 import { Attendance } from '../pages/Attendance';
 import { LearningPath } from '../pages/LearningPath';
 import { Login } from '../pages/Login';
+import { NotificationCenter } from '../pages/NotificationCenter';
 import { Notifications } from '../pages/Notifications';
 import { ParentDashboard } from '../pages/ParentDashboard';
 import { ParentStudents } from '../pages/ParentStudents';
@@ -64,6 +65,10 @@ export function App() {
 
         {/* Shared routes */}
         <Route path="/notifications" element={<RequireLearningCareRole roles={['PARENT', 'STUDENT']}><Notifications /></RequireLearningCareRole>} />
+        
+        {/* Internal/Debug routes (not in navigation) */}
+        <Route path="/internal/notification-center" element={<RequireLearningCareRole roles={['PARENT', 'STUDENT']}><NotificationCenter /></RequireLearningCareRole>} />
+        
         <Route path="/settings" element={<RequireLearningCareRole roles={['PARENT', 'STUDENT']}><Settings /></RequireLearningCareRole>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

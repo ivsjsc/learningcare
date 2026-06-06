@@ -2,19 +2,34 @@
  * LearningCare Cloud Functions
  * 
  * Firebase Cloud Functions for:
- * - Zalo notifications (ZNS)
- * - Scheduled reminders
- * - Data processing
+ * - Notification system (core dispatcher, providers)
+ * - Zalo integration (account linking, preferences)
+ * - Legacy Zalo notifications (backward compatibility)
  */
 
-// Export Zalo notification functions
+// Export notification core functions
+export {
+  dispatchNotificationEvent,
+  processNotificationEvent,
+} from './notificationDispatcher.js';
+
+// Export notification retry scheduler
+export {
+  retryFailedNotificationDeliveries,
+} from './notificationRetryScheduler.js';
+
+// Export Zalo integration functions
+export {
+  linkZaloAccount,
+  getZaloUserLink,
+  getNotificationPreferences,
+  updateNotificationPreferences,
+} from './zaloIntegration.js';
+
+// Export legacy Zalo notification functions (backward compatibility)
 export {
   notifyAttendance,
   notifyTuition,
   notifyScheduleReminder,
   notifyAchievement,
 } from './sendZaloNotifications.js';
-
-// TODO: Add more functions here
-// export { scheduledReminders } from './scheduledReminders.js';
-// export { dataProcessing } from './dataProcessing.js';

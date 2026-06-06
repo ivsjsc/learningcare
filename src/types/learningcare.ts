@@ -222,7 +222,79 @@ export interface CmsAnnouncement {
   createdAt?: unknown;
 }
 
-// ─── Notifications ───
+// ─── Notification Core Types ───
+
+export type NotificationEventType =
+  | 'TUITION_DUE'
+  | 'TUITION_PAID'
+  | 'TUITION_OVERDUE'
+  | 'ATTENDANCE_ABSENT'
+  | 'ATTENDANCE_PRESENT'
+  | 'ATTENDANCE_LATE'
+  | 'SCHEDULE_CHANGED'
+  | 'CLASS_REMINDER'
+  | 'CMS_ANNOUNCEMENT'
+  | 'ACCOUNT_ACTIVATED';
+
+export type NotificationChannel = 'inApp' | 'zalo';
+
+export type NotificationDeliveryStatus =
+  | 'pending'
+  | 'sent'
+  | 'failed'
+  | 'opted_out'
+  | 'skipped';
+
+export interface NotificationEvent {
+  eventId: string;
+  userId: string; // parent or student Firebase UID
+  studentId: string;
+  eventType: NotificationEventType;
+  idempotencyKey: string; // e.g., "TUITION_DUE_{studentId}_{month}_{year}"
+  priority: 'low' | 'normal' | 'high' | 'urgent';
+  templateKey: string; // maps to Zalo template + inApp message
+  templateData: Record<string, string | number | boolean>;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+  sourceTenantId: string;
+}
+
+export interface NotificationDelivery {
+  deliveryId: string;
+  eventId: string;
+  userId: string;
+  channel: NotificationChannel;
+  status: NotificationDeliveryStatus;
+  providerMessageId?: string; // Zalo message ID or internal ID
+  errorCode?: string;
+  errorMessage?: string;
+  attemptCount: number;
+  nextRetryAt?: string;
+  sentAt?: string;
+  createdAt: string;
+}
+
+export interface NotificationPreferences {
+  userId: string;
+  channels: {
+    inApp: boolean;
+    zalo: boolean;
+  };
+  eventTypes: Record<NotificationEventType, boolean>; // true = enabled
+  updatedAt: string;
+}
+
+export interface ZaloUserLink {
+  linkId: string; // Firebase UID
+  firebaseUid: string;
+  zaloUserId?: string; // Zalo user ID (idByOA)
+  zaloPhoneHash?: string; // SHA256 hash of phone for ZBS/ZNS
+  followStatus: 'following' | 'unfollowed' | 'unknown';
+  linkedAt: string;
+  lastVerifiedAt?: string;
+}
+
+// ─── Notifications (legacy - familyNotifications subcollection) ───
 
 export interface FamilyNotification {
   id: string;
