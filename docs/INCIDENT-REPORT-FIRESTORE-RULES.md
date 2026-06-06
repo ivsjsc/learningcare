@@ -1,30 +1,168 @@
-# Incident Report: Firestore Rules Permission Denied
+# Incident Report: Firestore Rules Regression
 
-## Status
-- **Issue**: Users receiving `permission-denied` errors on `https://ivscentercare.web.app/mobile`.
-- **Root Cause**: Regression in Firestore Rules. The production ruleset was likely overwritten by a restricted, testing-only ruleset from the `learningcare` repository.
+## Summary
 
-## Findings
-1. **Testing-Only Rules**: The `firestore.rules` file in the `learningcare` repository contains a explicit warning:
-   > WARNING: This file is for LOCAL EMULATOR TESTING only.
-   > DO NOT deploy from learningcare/.
-   > The authoritative rules live in centercare/firestore.rules
-2. **Missing Collections**: The current `learningcare/firestore.rules` only contains "LearningCare Scoped Read Models" (e.g., `familyStudentViews`, `parentStudentLinks`). it is missing all core CenterCare collections required for the main application, including:
-   - `users/{uid}`
-   - `students`
-   - `classes`
-   - `tuition`
-   - `members`
-   - `roles`
-3. **Accidental Deployment**: It is highly probable that a `firebase deploy --only firestore:rules` command was executed from the `learningcare` directory, causing the regression.
+CenterCare production experienced Firestore `permission-denied` symptoms after the active production ruleset was reduced to the LearningCare scoped read-model rules only.
 
-## Resolution Plan (To be executed in CenterCare environment)
-1. **Switch to CenterCare Repo**: `cd D:\IVS\Apps\PRODUCTION\centercare`
-2. **Update Code**: `git pull --rebase origin main`
-3. **Validate Rules**: `npm run validate:rules`
-4. **Deploy Correct Rules**: `firebase --project ivscentercare deploy --only firestore:rules`
+The diagnosed root cause is an accidental Firestore Rules deployment from the `learningcare` repository. This repository contains a restricted `firestore.rules` file that is intended for local emulator/testing use only and does not contain the full CenterCare production ruleset.
 
-## Verification Steps (Post-Deployment)
-1. **UI Check**: Load `https://ivscentercare.web.app/mobile` and verify data loads without permission errors.
-2. **Core Data Check**: Confirm access to Dashboard, Students, Classes, Tuition, and Members.
-3. **LearningCare Check**: Confirm scoped views like `familyStudentViews` and `parentStudentLinks` are still accessible.
+## Impact
+
+Affected area:
+
+- CenterCare production web/mobile UI.
+- Firestore reads for CenterCare core collections.
+- Owner/admin workflows that depend on CenterCare data under `users/{uid}`.
+
+Observed symptom:
+
+- Firestore client requests returned `permission-denied` for CenterCare core modules.
+
+## Root Cause
+
+The `learningcare/firestore.rules` file is not the production source of truth. It is a testing-only ruleset for LearningCare scoped read models.
+
+It does not include the full CenterCare rules for collections such as:
+
+```text
+users/{uid}
+users/{uid}/students
+users/{uid}/teachers
+users/{uid}/classes
+users/{uid}/sessions
+users/{uid}/attendance
+users/{uid}/tuition
+users/{uid}/members
+users/{uid}/roles
+users/{uid}/campuses
+users/{uid}/rooms
+```
+
+Deploying Firestore rules from this repository can overwrite the production ruleset with a restricted testing subset and break CenterCare access.
+
+## Authoritative Source of Truth
+
+Production Firestore Rules must be deployed from the CenterCare repository/environment only.
+
+Local production path:
+
+```text
+D:\IVS\Apps\PRODUCTION\centercare\firestore.rules
+```
+
+Repository source of truth:
+
+```text
+IVSJSC-VN/centercare:firestore.rules
+```
+
+The authoritative CenterCare ruleset must include both:
+
+1. CenterCare core rules for nested collections under `users/{uid}`.
+2. LearningCare scoped read-model rules for parent/student projections.
+
+## Correct Recovery Procedure
+
+Run recovery from the CenterCare repository/environment only:
+
+```powershell
+cd D:\IVS\Apps\PRODUCTION\centercare
+
+git status
+git pull --rebase origin main
+npm run validate:rules
+firebase --project ivscentercare deploy --only firestore:rules
+```
+
+Do not run recovery from this `learningcare` repository.
+
+## Explicit Non-Actions in This Repository
+
+Do not perform any of the following from `learningcare`:
+
+```powershell
+firebase deploy
+firebase deploy --only firestore:rules
+firebase --project ivscentercare deploy --only firestore:rules
+firebase --project ivscentercare deploy --only functions
+firebase --project ivscentercare deploy --only hosting
+```
+
+Do not replace `learningcare/firestore.rules` with the full CenterCare production ruleset. Doing so would blur the source-of-truth boundary and create another deployment risk.
+
+## Verification Checklist After CenterCare Recovery
+
+After restoring rules from CenterCare, verify the following.
+
+### CenterCare UI
+
+Open:
+
+```text
+https://ivscentercare.web.app/mobile
+```
+
+Confirm there are no Firestore `permission-denied` errors.
+
+Check critical modules:
+
+- Dashboard.
+- Students.
+- Classes.
+- Tuition.
+- Members / roles.
+- Reports, where applicable.
+
+### CenterCare Core Firestore Reads
+
+Confirm authenticated owner/admin reads for representative paths:
+
+```text
+users/{uid}
+users/{uid}/students
+users/{uid}/teachers
+users/{uid}/classes
+users/{uid}/sessions
+users/{uid}/attendance
+users/{uid}/tuition
+users/{uid}/members
+users/{uid}/roles
+users/{uid}/campuses
+users/{uid}/rooms
+```
+
+### LearningCare Scoped Reads
+
+Confirm LearningCare read models still work:
+
+```text
+familyStudentViews/{familyId}/students/{studentId}
+parentStudentLinks
+studentScheduleViews/{studentId}/sessions/{sessionId}
+studentLearningPaths/{studentId}
+studentAttendanceSummaries/{studentId}
+familyNotifications/{userId}/items/{notificationId}
+learningCareCms*
+```
+
+## Prevention
+
+Recommended guardrails:
+
+1. Keep `centercare/firestore.rules` as the only production Firestore Rules source of truth.
+2. Do not deploy Firestore Rules from the `learningcare` repository.
+3. Keep this incident report in `learningcare` as a visible guardrail for future agents/operators.
+4. Prefer explicit deploy commands from CenterCare only:
+
+   ```powershell
+   firebase --project ivscentercare deploy --only firestore:rules
+   ```
+
+5. Avoid broad deploy commands unless intentionally releasing all Firebase resources.
+6. Add CI/predeploy protection to block Firestore Rules deployment from this repository if possible.
+
+## Final Status
+
+Diagnosis and documentation are complete.
+
+Production restoration is a separate operational action and must be performed from the authoritative CenterCare repository, followed by verification of CenterCare and LearningCare read paths.
