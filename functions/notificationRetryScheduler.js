@@ -53,7 +53,7 @@ export const retryFailedNotificationDeliveries = onSchedule(
 
     try {
       // Query failed deliveries eligible for retry
-      const failedDeliveries = await getDb().collection('notification_deliveries')
+      const failedDeliveries = await getDb().collection('notificationDeliveries')
         .where('status', '==', 'failed')
         .where('attemptCount', '<', MAX_RETRY_ATTEMPTS)
         .where('nextRetryAt', '<=', now)
@@ -102,7 +102,7 @@ export const retryFailedNotificationDeliveries = onSchedule(
           const provider = delivery.channel === 'zalo' ? zaloProvider : inAppProvider;
 
           // Get event data to reconstruct params
-          const eventRef = getDb().collection('notification_events').doc(delivery.eventId);
+          const eventRef = getDb().collection('notificationEvents').doc(delivery.eventId);
           const eventDoc = await eventRef.get();
 
           if (!eventDoc.exists) {

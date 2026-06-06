@@ -276,7 +276,7 @@ export const dispatchNotificationEvent = onCall(
     // ATOMIC: Use deterministic event ID for idempotency
     // eventDocId = hash(idempotencyKey) - ensures same event always maps to same doc
     const eventDocId = `evt_${createHash('sha256').update(idempotencyKey).digest('hex').substring(0, 16)}`;
-    const eventRef = getDb().collection('notification_events').doc(eventDocId);
+    const eventRef = getDb().collection('notificationEvents').doc(eventDocId);
 
     try {
       await getDb().runTransaction(async (transaction) => {
@@ -344,7 +344,7 @@ export const dispatchNotificationEvent = onCall(
 
 export const processNotificationEvent = onDocumentCreated(
   {
-    document: 'notification_events/{eventId}',
+    document: 'notificationEvents/{eventId}',
     region: 'asia-southeast1',
     memory: '512MiB',
     timeoutSeconds: 120,
@@ -414,7 +414,7 @@ async function dispatchToProviders(eventId, userId, params) {
 async function dispatchToProvider(eventId, userId, channel, params) {
   // Generate deterministic delivery ID
   const deliveryId = generateDeliveryId(eventId, channel, userId, params.templateKey);
-  const deliveryRef = getDb().collection('notification_deliveries').doc(deliveryId);
+  const deliveryRef = getDb().collection('notificationDeliveries').doc(deliveryId);
 
   try {
     // ATOMIC: Check if delivery already exists using transaction
@@ -575,7 +575,7 @@ async function dispatchToProvider(eventId, userId, channel, params) {
  */
 async function createSkippedDelivery(eventId, userId, channel) {
   const deliveryId = generateDeliveryId(eventId, channel, userId, 'skipped');
-  const deliveryRef = getDb().collection('notification_deliveries').doc(deliveryId);
+  const deliveryRef = getDb().collection('notificationDeliveries').doc(deliveryId);
 
   const deliveryDoc = await deliveryRef.get();
   if (deliveryDoc.exists) {

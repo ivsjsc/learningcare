@@ -29,7 +29,7 @@
 
 2. Wait 10 seconds for Cloud Function to trigger
 
-3. Check `notification_events` collection:
+3. Check `notificationEvents` collection:
    ```
    Query: where('idempotencyKey', '==', 'ATTENDANCE_ABSENT_student_a_001_2026-06-06')
    Expected: Exactly 1 document
@@ -40,7 +40,7 @@
    Call dispatchNotificationEvent with same params
    ```
 
-5. Check `notification_events` collection again:
+5. Check `notificationEvents` collection again:
    ```
    Expected: Still only 1 document (no duplicate)
    Response should include: { skipped: true, reason: 'duplicate' }
@@ -58,7 +58,7 @@
 ### Steps:
 1. From Test 1, note the `eventId`
 
-2. Check `notification_deliveries` collection:
+2. Check `notificationDeliveries` collection:
    ```
    Query: where('eventId', '==', '<eventId from Test 1>')
           where('channel', '==', 'inApp')
@@ -97,7 +97,7 @@
    - Ensure user has zaloUserLink with followStatus='following'
    ```
 
-3. Check `notification_deliveries` for Zalo channel:
+3. Check `notificationDeliveries` for Zalo channel:
    ```
    Query: where('channel', '==', 'zalo')
           where('eventId', '==', '<eventId>')
@@ -132,7 +132,7 @@
 ### Steps:
 1. Create notification for Parent B:
    ```
-   Collection: notification_events
+   Collection: notificationEvents
    Document: evt_test_parent_b
    Data:
    {
@@ -148,7 +148,7 @@
 3. Try to read Parent B's notification:
    ```javascript
    // In browser console
-   db.collection('notification_events')
+   db.collection('notificationEvents')
      .doc('evt_test_parent_b')
      .get()
    ```
@@ -157,7 +157,7 @@
 
 5. Try to read own notifications:
    ```javascript
-   db.collection('notification_events')
+   db.collection('notificationEvents')
      .where('userId', '==', 'parent_a_uid')
      .get()
    ```
@@ -198,7 +198,7 @@
 
 3. Verify notification sent to Parent A only:
    ```
-   Check notification_events:
+   Check notificationEvents:
    - userId should be parent_a_uid
    - Should NOT be parent_b_uid
    ```
@@ -228,7 +228,7 @@
 
 2. Create notification event
 
-3. Check `notification_deliveries`:
+3. Check `notificationDeliveries`:
    ```
    Query: where('eventId', '==', '<eventId>')
    
@@ -348,7 +348,7 @@ Recommendation:
 ### Common Issues:
 
 **Test 1 fails (duplicate events)**:
-- Check `notification_events` document ID format: should be `evt_<16 hex chars>`
+- Check `notificationEvents` document ID format: should be `evt_<16 hex chars>`
 - Verify transaction logic in `notificationDispatcher.js`
 - Check Cloud Functions logs for errors
 
@@ -358,7 +358,7 @@ Recommendation:
 - Verify `nextRetryAt` field format (ISO 8601)
 
 **Test 4 fails (can read other parent's notifications)**:
-- Check Firestore rules for `notification_events`
+- Check Firestore rules for `notificationEvents`
 - Verify `canReadLearningCareStudentInTenant()` function
 - Check user's custom claims (learningCareRole)
 

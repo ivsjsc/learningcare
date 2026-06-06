@@ -89,7 +89,7 @@ export const notifyAttendance = onDocumentCreated(
 
     // Create notification event via new core system
     // This will be processed by processNotificationEvent trigger
-    const eventRef = getDb().collection('notification_events').doc();
+    const eventRef = getDb().collection('notificationEvents').doc();
     await eventRef.set({
       eventId: eventRef.id,
       userId: data.parentUserId || data.userId,
@@ -149,7 +149,7 @@ export const notifyTuition = onDocumentCreated(
     };
 
     // Create notification event via new core system
-    const eventRef = getDb().collection('notification_events').doc();
+    const eventRef = getDb().collection('notificationEvents').doc();
     await eventRef.set({
       eventId: eventRef.id,
       userId: data.parentUserId || data.userId,
@@ -195,7 +195,7 @@ export const notifyScheduleReminder = onDocumentCreated(
     };
 
     // Create notification event via new core system
-    const eventRef = getDb().collection('notification_events').doc();
+    const eventRef = getDb().collection('notificationEvents').doc();
     await eventRef.set({
       eventId: eventRef.id,
       userId: data.parentUserId || data.userId,
@@ -242,7 +242,7 @@ export const notifyAchievement = onDocumentCreated(
     };
 
     // Create notification event via new core system
-    const eventRef = getDb().collection('notification_events').doc();
+    const eventRef = getDb().collection('notificationEvents').doc();
     await eventRef.set({
       eventId: eventRef.id,
       userId: data.parentUserId || data.userId,

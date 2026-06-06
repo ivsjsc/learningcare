@@ -253,8 +253,8 @@ service cloud.firestore {
     }
 
     // LEARNINGCARE NOTIFICATION CORE
-    // notification_events: created by Cloud Functions, read by users for audit
-    match /notification_events/{eventId} {
+    // notificationEvents: created by Cloud Functions, read by users for audit
+    match /notificationEvents/{eventId} {
       allow read: if request.auth != null
         && (
           resource.data.userId == request.auth.uid
@@ -266,8 +266,8 @@ service cloud.firestore {
       allow write: if false; // Only Cloud Functions/Admin SDK
     }
 
-    // notification_deliveries: created by Cloud Functions, read by users for delivery status
-    match /notification_deliveries/{deliveryId} {
+    // notificationDeliveries: created by Cloud Functions, read by users for delivery status
+    match /notificationDeliveries/{deliveryId} {
       allow read: if request.auth != null
         && resource.data.userId == request.auth.uid;
       allow write: if false; // Only Cloud Functions/Admin SDK

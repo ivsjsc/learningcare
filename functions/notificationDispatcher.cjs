@@ -6,13 +6,28 @@
 
 const { onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { createHash } = require('crypto');
 const { ZaloNotificationProvider, InAppNotificationProvider } = require('./notificationProviders.cjs');
 
-// Firebase app is initialized in index-unified.js - use getFirestore() directly
+// Initialize Firebase Admin (lazy - only once)
+let appInitialized = false;
+function ensureInitialized() {
+  if (!appInitialized) {
+    initializeApp();
+    appInitialized = true;
+  }
+}
+
+// Lazy initialization
 const zaloProvider = new ZaloNotificationProvider();
 const inAppProvider = new InAppNotificationProvider();
+
+function getDb() {
+  ensureInitialized();
+  return getFirestore();
+}
 
 const MAX_RETRY_ATTEMPTS = 5;
 
@@ -61,7 +76,7 @@ function generateDeliveryId(eventId, channel, userId, templateKey) {
 }
 
 async function createDeliveryAtomically(deliveryId, deliveryDoc) {
-  const db = getFirestore();
+  const db = getDb();
   
   return await db.runTransaction(async (tx) => {
     const ref = db.collection('notification_deliveries').doc(deliveryId);
@@ -106,7 +121,7 @@ async function processSingleDelivery(delivery) {
 }
 
 async function updateDeliveryStatus(deliveryId, updates) {
-  const db = getFirestore();
+  const db = getDb();
   const ref = db.collection('notification_deliveries').doc(deliveryId);
   
   await ref.update({
@@ -119,16 +134,7 @@ async function updateDeliveryStatus(deliveryId, updates) {
  * Main dispatcher: triggered when event is created in notification_events collection
  */
 exports.processNotificationEvent = onDocumentCreated(
-  {
-    document: 'notification_events/{eventId}',
-    secrets: [
-      'ZALO_APP_ID',
-      'ZALO_APP_SECRET',
-      'ZALO_PROVIDER_MODE',
-      'ZALO_REAL_SEND_ENABLED',
-      'ZALO_ALLOWED_TEST_USER_IDS'
-    ],
-  },
+  'notification_events/{eventId}',
   async (event) => {
     try {
       const eventData = event.data.data();
@@ -218,7 +224,7 @@ exports.dispatchNotificationEvent = onCall(
       
       validateEventPermissions(eventType, request);
       
-      const db = getFirestore();
+      const db = getDb();
       const eventRef = db.collection('notification_events').doc();
       
       const eventData = {
