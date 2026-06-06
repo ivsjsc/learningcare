@@ -78,6 +78,24 @@ export function Rewards() {
         </p>
       </article>
 
+      {/* Empty state - no data at all */}
+      {!rewards && !error && (
+        <SparkEmptyState
+          icon={<Trophy size={28} />}
+          title="Chưa có dữ liệu tích điểm"
+          description="Điểm thưởng sẽ được cập nhật sau khi trung tâm ghi nhận điểm danh. Vui lòng liên hệ trung tâm nếu bạn đã đi học nhưng chưa có điểm."
+        />
+      )}
+
+      {/* Empty state - has document but all zeros */}
+      {rewards && rewards.totalPoints === 0 && rewards.entries.length === 0 && !error && (
+        <SparkEmptyState
+          icon={<Calendar size={28} />}
+          title="Chưa có dữ liệu điểm danh"
+          description="Bạn chưa có lịch sử điểm danh nào được ghi nhận. Điểm thưởng sẽ tự động cập nhật khi trung tâm xác nhận điểm danh."
+        />
+      )}
+
       {/* Stats */}
       {rewards && (
         <div className="spark-metric-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
@@ -145,15 +163,6 @@ export function Rewards() {
             ))}
           </div>
         </>
-      )}
-
-      {/* Empty state */}
-      {!rewards && !error && (
-        <SparkEmptyState
-          icon={<Trophy size={28} />}
-          title="Chưa có điểm thưởng"
-          description="Điểm thưởng sẽ được tích lũy khi bạn đi học đúng giờ."
-        />
       )}
     </section>
   );
