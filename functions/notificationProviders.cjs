@@ -10,13 +10,26 @@ const ZALO_APP_ID = defineSecret('ZALO_APP_ID');
 const ZALO_APP_SECRET = defineSecret('ZALO_APP_SECRET');
 const ZALO_ACCESS_TOKEN = defineSecret('ZALO_ACCESS_TOKEN');
 const ZALO_PROVIDER_MODE = defineSecret('ZALO_PROVIDER_MODE');
+const ZALO_REAL_SEND_ENABLED = defineSecret('ZALO_REAL_SEND_ENABLED');
+const ZALO_ALLOWED_TEST_USER_IDS = defineSecret('ZALO_ALLOWED_TEST_USER_IDS');
 
 let cachedToken = null;
 let tokenExpiry = 0;
 
 function isMockMode() {
   const mode = ZALO_PROVIDER_MODE.value() || process.env.ZALO_PROVIDER_MODE || 'real';
-  return mode.toLowerCase() === 'mock';
+  if (mode.toLowerCase() === 'mock') return true;
+
+  const realSend = ZALO_REAL_SEND_ENABLED.value() || process.env.ZALO_REAL_SEND_ENABLED || 'false';
+  return realSend.toLowerCase() !== 'true';
+}
+
+function isUserAllowed(zaloUserId) {
+  const allowlistStr = ZALO_ALLOWED_TEST_USER_IDS.value() || process.env.ZALO_ALLOWED_TEST_USER_IDS || '';
+  if (!allowlistStr) return false; // Restrictive: empty allowlist means NO ONE is allowed
+
+  const allowedIds = allowlistStr.split(',').map(id => id.trim()).filter(id => id.length > 0);
+  return allowedIds.includes(zaloUserId);
 }
 
 async function getZaloAccessToken() {
@@ -50,11 +63,11 @@ class ZaloNotificationProvider {
   async send(params) {
     try {
       if (isMockMode()) {
-        console.log('⏭️ Zalo provider in MOCK MODE - skipping real API call');
+        console.log('⏭️ Zalo provider in SIMULATION MODE - skipping real API call');
         return {
           success: false,
-          errorCode: 'ZALO_MOCK_MODE',
-          errorMessage: 'Zalo provider is in mock mode - real API calls disabled',
+          errorCode: 'ZALO_SIMULATION_MODE',
+          errorMessage: 'Zalo provider is in simulation mode - real API calls disabled',
           channel: 'zalo',
         };
       }
@@ -84,6 +97,15 @@ class ZaloNotificationProvider {
       }
 
       if (linkData.zaloUserId && linkData.followStatus === 'following') {
+        if (!isUserAllowed(linkData.zaloUserId)) {
+          console.log(`⏭️ User ${linkData.zaloUserId} not in allowlist - skipping real API call`);
+          return {
+            success: false,
+            errorCode: 'ZALO_NOT_IN_ALLOWLIST',
+            errorMessage: 'User not in Zalo allowlist',
+            channel: 'zalo',
+          };
+        }
         return await this.sendViaUID(linkData.zaloUserId, params);
       }
 

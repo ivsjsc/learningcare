@@ -3,23 +3,10 @@
  */
 
 const { onSchedule } = require('firebase-functions/v2/scheduler');
-const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { ZaloNotificationProvider, InAppNotificationProvider } = require('./notificationProviders.cjs');
 
-let appInitialized = false;
-function ensureInitialized() {
-  if (!appInitialized) {
-    initializeApp();
-    appInitialized = true;
-  }
-}
-
-function getDb() {
-  ensureInitialized();
-  return getFirestore();
-}
-
+// Firebase app is initialized in index-unified.js - use getFirestore() directly
 const zaloProvider = new ZaloNotificationProvider();
 const inAppProvider = new InAppNotificationProvider();
 const MAX_RETRY_ATTEMPTS = 5;
@@ -30,7 +17,13 @@ exports.retryFailedNotificationDeliveries = onSchedule(
     region: 'asia-southeast1',
     memory: '512MiB',
     timeoutSeconds: 300,
-    secrets: ['ZALO_APP_ID', 'ZALO_APP_SECRET'],
+    secrets: [
+      'ZALO_APP_ID',
+      'ZALO_APP_SECRET',
+      'ZALO_PROVIDER_MODE',
+      'ZALO_REAL_SEND_ENABLED',
+      'ZALO_ALLOWED_TEST_USER_IDS'
+    ],
   },
   async (event) => {
     console.log('🔄 Starting retry scheduler for failed deliveries');
@@ -38,7 +31,7 @@ exports.retryFailedNotificationDeliveries = onSchedule(
     const now = new Date().toISOString();
 
     try {
-      const failedDeliveries = await getDb().collection('notification_deliveries')
+      const failedDeliveries = await getFirestore().collection('notification_deliveries')
         .where('status', '==', 'failed')
         .where('attemptCount', '<', MAX_RETRY_ATTEMPTS)
         .where('nextRetryAt', '<=', now)
@@ -62,7 +55,7 @@ exports.retryFailedNotificationDeliveries = onSchedule(
         const deliveryId = doc.id;
 
         try {
-          await getDb().runTransaction(async (transaction) => {
+          await getFirestore().runTransaction(async (transaction) => {
             const currentDoc = await transaction.get(doc.ref);
             const currentData = currentDoc.data();
 
@@ -81,7 +74,7 @@ exports.retryFailedNotificationDeliveries = onSchedule(
 
           const provider = delivery.channel === 'zalo' ? zaloProvider : inAppProvider;
 
-          const eventRef = getDb().collection('notification_events').doc(delivery.eventId);
+          const eventRef = getFirestore().collection('notification_events').doc(delivery.eventId);
           const eventDoc = await eventRef.get();
 
           if (!eventDoc.exists) {
@@ -99,7 +92,7 @@ exports.retryFailedNotificationDeliveries = onSchedule(
             priority: eventData.priority,
           });
 
-          await getDb().runTransaction(async (transaction) => {
+          await getFirestore().runTransaction(async (transaction) => {
             const updateData = {
               status: result.success ? 'sent' : 'failed',
               providerMessageId: result.providerMessageId || null,

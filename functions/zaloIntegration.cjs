@@ -3,22 +3,13 @@
  */
 
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
-const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const crypto = require('crypto');
 const axios = require('axios');
 
-let appInitialized = false;
-function ensureInitialized() {
-  if (!appInitialized) {
-    initializeApp();
-    appInitialized = true;
-  }
-}
-
+// Firebase app is initialized in index-unified.js - use getFirestore() directly
 function getDb() {
-  ensureInitialized();
   return getFirestore();
 }
 
