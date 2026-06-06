@@ -14,6 +14,7 @@ import { Schedule } from '../pages/Schedule';
 import { Settings } from '../pages/Settings';
 import { StudentBadges } from '../pages/StudentBadges';
 import { StudentDashboard } from '../pages/StudentDashboard';
+import { StudentFeatures } from '../pages/StudentFeatures';
 import { StudentGoals } from '../pages/StudentGoals';
 import { TuitionSummary } from '../pages/TuitionSummary';
 import { Vouchers } from '../pages/Vouchers';
@@ -51,6 +52,7 @@ export function App() {
 
         {/* Student routes */}
         <Route path="/student/dashboard" element={<RequireLearningCareRole roles={['STUDENT']}><StudentDashboard /></RequireLearningCareRole>} />
+        <Route path="/student/features" element={<RequireLearningCareRole roles={['STUDENT']}><StudentFeatures /></RequireLearningCareRole>} />
         <Route path="/student/attendance" element={<RequireLearningCareRole roles={['STUDENT']}><Attendance /></RequireLearningCareRole>} />
         <Route path="/student/vouchers" element={<RequireLearningCareRole roles={['STUDENT']}><Vouchers /></RequireLearningCareRole>} />
         <Route path="/student/tuition" element={<RequireLearningCareRole roles={['STUDENT']}><TuitionSummary /></RequireLearningCareRole>} />

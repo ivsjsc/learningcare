@@ -7,6 +7,7 @@ import {
   Clock,
   CreditCard,
   GraduationCap,
+  LayoutGrid,
   Star,
   Target,
   Ticket,
@@ -78,6 +79,24 @@ export function StudentDashboard() {
               </p>
             </div>
           </article>
+
+          {/* View all features CTA */}
+          <button
+            className="spark-btn spark-btn-primary"
+            onClick={() => navigate('/student/features')}
+            type="button"
+            style={{
+              width: '100%',
+              justifyContent: 'center',
+              padding: '14px 20px',
+              fontSize: '0.95rem',
+              fontWeight: 600,
+              marginBottom: '8px',
+            }}
+          >
+            <LayoutGrid size={18} />
+            Xem tất cả tính năng
+          </button>
 
           {/* Metric grid */}
           <div className="metric-grid">

@@ -6,6 +6,7 @@ import {
   CreditCard,
   GraduationCap,
   Home,
+  LayoutGrid,
   LogOut,
   Settings,
 } from 'lucide-react';
@@ -22,11 +23,11 @@ const parentLinks = [
 ];
 
 const studentLinks = [
-  { to: '/student/dashboard',     label: 'Tổng quan', icon: Home },
-  { to: '/student/attendance',    label: 'Điểm danh', icon: CheckCircle },
-  { to: '/student/learning-path', label: 'Lộ trình',  icon: GraduationCap },
-  { to: '/notifications',         label: 'Thông báo', icon: Bell },
-  { to: '/settings',              label: 'Tài khoản', icon: Settings },
+  { to: '/student/dashboard',     label: 'Tổng quan',  icon: Home },
+  { to: '/student/features',      label: 'Tính năng',  icon: LayoutGrid },
+  { to: '/student/learning-path', label: 'Lộ trình',   icon: GraduationCap },
+  { to: '/notifications',         label: 'Thông báo',  icon: Bell },
+  { to: '/settings',              label: 'Tài khoản',  icon: Settings },
 ];
 
 export function PortalShell() {
