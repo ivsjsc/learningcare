@@ -108,7 +108,7 @@ async function testIdempotency() {
 
   try {
     // Create first event
-    const event1Ref = db.collection('notificationEvents').doc();
+    const event1Ref = db.collection('notification_events').doc();
     await event1Ref.set({
       eventId: event1Ref.id,
       userId,
@@ -123,7 +123,7 @@ async function testIdempotency() {
     });
 
     // Try to create duplicate
-    const existingEvent = await db.collection('notificationEvents')
+    const existingEvent = await db.collection('notification_events')
       .where('idempotencyKey', '==', idempotencyKey)
       .limit(1)
       .get();
@@ -138,7 +138,7 @@ async function testIdempotency() {
     return false;
   } finally {
     // Cleanup
-    await db.collection('notificationEvents')
+    await db.collection('notification_events')
       .where('idempotencyKey', '==', idempotencyKey)
       .get()
       .then(snapshot => {
@@ -205,7 +205,7 @@ async function testFailedDeliveryRetry() {
 
   try {
     // Create failed delivery
-    const deliveryRef = db.collection('notificationDeliveries').doc();
+    const deliveryRef = db.collection('notification_deliveries').doc();
     const attemptCount = 2;
     const nextRetryAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
 
@@ -236,7 +236,7 @@ async function testFailedDeliveryRetry() {
     console.error('❌ Failed delivery retry test failed:', error.message);
     return false;
   } finally {
-    await db.collection('notificationDeliveries').doc('test_delivery_retry').delete();
+    await db.collection('notification_deliveries').doc('test_delivery_retry').delete();
   }
 }
 

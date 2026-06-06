@@ -37,7 +37,7 @@ export async function dispatchNotificationEvent(params: {
 }
 
 export async function getNotificationEvents(userId: string, studentId?: string, limitCount = 50): Promise<NotificationEvent[]> {
-  const eventsRef = collection(db, 'notificationEvents');
+  const eventsRef = collection(db, 'notification_events');
   let q = query(
     eventsRef,
     where('userId', '==', userId),
@@ -62,7 +62,7 @@ export async function getNotificationEvents(userId: string, studentId?: string, 
 // ─── Notification Deliveries ───
 
 export async function getNotificationDeliveries(userId: string, eventId?: string, limitCount = 50): Promise<NotificationDelivery[]> {
-  const deliveriesRef = collection(db, 'notificationDeliveries');
+  const deliveriesRef = collection(db, 'notification_deliveries');
   let q = query(
     deliveriesRef,
     where('userId', '==', userId),
@@ -85,7 +85,7 @@ export async function getNotificationDeliveries(userId: string, eventId?: string
 }
 
 export async function getFailedDeliveries(userId: string, limitCount = 50): Promise<NotificationDelivery[]> {
-  const deliveriesRef = collection(db, 'notificationDeliveries');
+  const deliveriesRef = collection(db, 'notification_deliveries');
   const q = query(
     deliveriesRef,
     where('userId', '==', userId),
