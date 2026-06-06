@@ -56,7 +56,7 @@ export function StudentGoals() {
         subtitle={`${goals.length} mục tiêu từ giáo viên`}
       />
 
-      {error && <div className="spark-card" style={{ color: 'var(--c-error)' }}>{error}</div>}
+      {error && <div className="spark-error-banner" role="alert"><p>{error}</p></div>}
 
       {goals.length === 0 && (
         <SparkEmptyState

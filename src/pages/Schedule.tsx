@@ -1,88 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Clock, MapPin, User } from 'lucide-react';
+import { Calendar, MapPin, User } from 'lucide-react';
 import { SparkPageHeader } from '../components/SparkPageHeader';
 import { SparkEmptyState } from '../components/SparkEmptyState';
 import { SparkSkeleton } from '../components/SparkSkeleton';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { StudentSelector } from '../components/StudentSelector';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
 import { getParentStudentViews, getStudentSelfView } from '../services/familyDataService';
 import type { LinkedStudentSummary } from '../types/learningcare';
+import {
+  SHORT_DAYS,
+  type ScheduleSlot,
+  parseScheduleDetails,
+  formatTime,
+  formatScheduleSummary,
+} from '../utils/scheduleUtils';
 
-// ─── Schedule parsing helpers ───
+// ─── Weekly grid view ───
 
-const VIETNAMESE_DAYS: Record<number, string> = {
-  1: 'Thứ 2',
-  2: 'Thứ 3',
-  3: 'Thứ 4',
-  4: 'Thứ 5',
-  5: 'Thứ 6',
-  6: 'Thứ 7',
-  7: 'CN',
-};
+const ALL_DAYS = [2, 3, 4, 5, 6, 7, 1];
 
-const SHORT_DAYS: Record<number, string> = {
-  1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7', 7: 'CN',
-};
-
-interface ScheduleSlot {
-  weekdays: number[];
-  startTime?: string;
-  endTime?: string;
-  room?: string;
-  note?: string;
-}
-
-/**
- * Try to parse scheduleDetails as JSON array of schedule slots.
- * Returns null if not valid JSON or not in expected format.
- */
-function parseScheduleDetails(raw: string | null): ScheduleSlot[] | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed.startsWith('[') && !trimmed.startsWith('{')) return null;
-  try {
-    const parsed = JSON.parse(trimmed);
-    const arr = Array.isArray(parsed) ? parsed : [parsed];
-    // Validate structure
-    if (arr.length === 0 || !arr[0]?.weekdays) return null;
-    return arr as ScheduleSlot[];
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Format a time string "HH:MM" to a shorter display.
- */
-function formatTime(time?: string): string {
-  if (!time) return '';
-  // Already "HH:MM" format
-  if (/^\d{1,2}:\d{2}$/.test(time)) return time;
-  return time;
-}
-
-/**
- * Build a human-readable summary from parsed schedule slots.
- */
-function formatScheduleSummary(slots: ScheduleSlot[]): string {
-  return slots.map((slot) => {
-    const days = slot.weekdays
-      .sort((a, b) => a - b)
-      .map((d) => VIETNAMESE_DAYS[d] || `Day ${d}`)
-      .join(', ');
-    const time = slot.startTime
-      ? ` ${formatTime(slot.startTime)}${slot.endTime ? ` - ${formatTime(slot.endTime)}` : ''}`
-      : '';
-    return `${days}${time}`;
-  }).join(' | ');
-}
-
-// ─── Weekly view component ───
-
-const ALL_DAYS = [2, 3, 4, 5, 6, 7, 1]; // Mon-Sun display order
-
-function WeeklyScheduleView({ slots, className }: { slots: ScheduleSlot[]; className?: string }) {
-  // Build a map: day number -> slots on that day
+function WeeklyScheduleView({ slots }: { slots: ScheduleSlot[] }) {
   const daySlots: Record<number, ScheduleSlot[]> = {};
   for (const d of ALL_DAYS) daySlots[d] = [];
   for (const slot of slots) {
@@ -94,80 +32,72 @@ function WeeklyScheduleView({ slots, className }: { slots: ScheduleSlot[]; class
   const hasAnySlot = Object.values(daySlots).some((arr) => arr.length > 0);
   if (!hasAnySlot) return null;
 
-  // Find the max number of overlapping slots in a single day
   const maxSlots = Math.max(...Object.values(daySlots).map((a) => a.length), 1);
+  const todayJS = new Date().getDay(); // 0=Sun, 1=Mon...
 
   return (
     <div style={{ overflowX: 'auto', margin: '0 -4px' }}>
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(${ALL_DAYS.length}, 1fr)`,
-          gap: 4,
-          minWidth: 0,
-        }}
-      >
-        {/* Day headers */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: `repeat(${ALL_DAYS.length}, 1fr)`,
+        gap: 4,
+        minWidth: 0,
+      }}>
         {ALL_DAYS.map((d) => {
-          const isToday = new Date().getDay() === (d === 7 ? 0 : d);
+          const isToday = todayJS === (d === 7 ? 0 : d);
           return (
-            <div
-              key={`h-${d}`}
-              style={{
-                textAlign: 'center',
-                fontSize: '0.78rem',
-                fontWeight: isToday ? 800 : 600,
-                color: isToday ? 'var(--c-primary)' : 'var(--c-text-muted)',
-                padding: '8px 2px',
-                borderBottom: isToday ? '2px solid var(--c-primary)' : '1px solid var(--c-border)',
-              }}
-            >
+            <div key={`h-${d}`} style={{
+              textAlign: 'center',
+              fontSize: '0.78rem',
+              fontWeight: isToday ? 800 : 600,
+              color: isToday ? 'var(--c-primary)' : 'var(--c-text-muted)',
+              padding: '8px 2px',
+              borderBottom: isToday ? '2px solid var(--c-primary)' : '1px solid var(--c-border)',
+            }}>
               {SHORT_DAYS[d]}
             </div>
           );
         })}
 
-        {/* Slot cells */}
         {ALL_DAYS.map((d) => {
           const dayClassSlots = daySlots[d];
           const hasClass = dayClassSlots.length > 0;
-          const isToday = new Date().getDay() === (d === 7 ? 0 : d);
+          const isToday = todayJS === (d === 7 ? 0 : d);
 
           return (
-            <div
-              key={`c-${d}`}
-              style={{
-                minHeight: 44 * maxSlots,
-                borderRadius: 'var(--r-sm)',
-                background: hasClass
-                  ? isToday ? 'var(--c-primary-bg)' : 'var(--c-surface-2)'
-                  : 'transparent',
-                padding: '4px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 2,
-              }}
-            >
+            <div key={`c-${d}`} style={{
+              minHeight: 52 * maxSlots,
+              borderRadius: 'var(--r-sm)',
+              background: hasClass
+                ? isToday ? 'var(--c-primary-bg)' : 'var(--c-surface-2)'
+                : 'transparent',
+              padding: '4px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+            }}>
               {dayClassSlots.map((slot, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    color: isToday ? 'var(--c-primary)' : 'var(--c-text)',
-                    lineHeight: 1.3,
-                    padding: '4px 2px',
-                    textAlign: 'center',
-                  }}
-                >
+                <div key={idx} style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  color: isToday ? 'var(--c-primary)' : 'var(--c-text)',
+                  lineHeight: 1.3,
+                  padding: '4px 2px',
+                  textAlign: 'center',
+                }}>
                   {slot.startTime && (
-                    <div style={{ fontSize: '0.7rem', fontWeight: 400, color: 'var(--c-text-muted)' }}>
+                    <div style={{ fontWeight: 700, color: isToday ? 'var(--c-primary)' : 'var(--c-text)' }}>
                       {formatTime(slot.startTime)}
                     </div>
                   )}
                   {slot.endTime && (
                     <div style={{ fontSize: '0.68rem', fontWeight: 400, color: 'var(--c-text-subtle)' }}>
                       {formatTime(slot.endTime)}
+                    </div>
+                  )}
+                  {slot.room && (
+                    <div style={{ fontSize: '0.65rem', color: 'var(--c-text-muted)', marginTop: 2 }}>
+                      {slot.room}
                     </div>
                   )}
                 </div>
@@ -184,7 +114,8 @@ function WeeklyScheduleView({ slots, className }: { slots: ScheduleSlot[]; class
 
 export function Schedule() {
   const { user, role } = useLearningCareAuth();
-  const [student, setStudent] = useState<LinkedStudentSummary | null>(null);
+  const [students, setStudents] = useState<LinkedStudentSummary[]>([]);
+  const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -192,24 +123,23 @@ export function Schedule() {
     if (!user) return;
     setLoading(true);
 
-    const fetchStudent = async () => {
-      try {
-        if (role === 'PARENT') {
-          const students = await getParentStudentViews(user.uid);
-          setStudent(students[0] ?? null);
-        } else {
-          const self = await getStudentSelfView(user.uid);
-          setStudent(self);
-        }
-      } catch {
-        setError('Không thể tải lịch học.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchStudent();
+    if (role === 'PARENT') {
+      getParentStudentViews(user.uid)
+        .then((result) => {
+          setStudents(result);
+          setSelectedId((prev) => prev || result[0]?.studentId || '');
+        })
+        .catch(() => setError('Không thể tải lịch học.'))
+        .finally(() => setLoading(false));
+    } else {
+      getStudentSelfView(user.uid)
+        .then((self) => { if (self) { setStudents([self]); setSelectedId(self.studentId); } })
+        .catch(() => setError('Không thể tải lịch học.'))
+        .finally(() => setLoading(false));
+    }
   }, [role, user]);
+
+  const student = students.find((s) => s.studentId === selectedId) ?? students[0] ?? null;
 
   if (loading) {
     return (
@@ -221,12 +151,8 @@ export function Schedule() {
 
   const sched = student?.schedule;
   const classes = student?.classes ?? [];
-
-  // Try parsing scheduleDetails
   const parsedSlots = parseScheduleDetails(sched?.scheduleDetails ?? null);
-  const readableSchedule = parsedSlots
-    ? formatScheduleSummary(parsedSlots)
-    : sched?.scheduleDetails;
+  const readableSchedule = parsedSlots ? formatScheduleSummary(parsedSlots) : null;
 
   return (
     <section className="page-stack">
@@ -237,6 +163,14 @@ export function Schedule() {
       />
 
       {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}
+
+      {role === 'PARENT' && students.length > 1 && (
+        <StudentSelector
+          students={students}
+          selectedId={student?.studentId ?? ''}
+          onSelect={setSelectedId}
+        />
+      )}
 
       {sched ? (
         <>
@@ -261,33 +195,28 @@ export function Schedule() {
               </div>
             </div>
 
-            {/* Weekly calendar grid */}
             {parsedSlots && (
               <div style={{ marginTop: 8, marginBottom: 12 }}>
-                <WeeklyScheduleView slots={parsedSlots} className={sched.className ?? undefined} />
+                <WeeklyScheduleView slots={parsedSlots} />
               </div>
             )}
 
-            {/* Details */}
             <div style={{
               display: 'flex', gap: 12, flexWrap: 'wrap',
               paddingTop: 12, borderTop: '1px solid var(--c-border)',
             }}>
               {sched.teacherName && (
-                <span style={{
-                  fontSize: '0.82rem', color: 'var(--c-text-muted)',
-                  display: 'flex', alignItems: 'center', gap: 4,
-                }}>
+                <span style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
                   <User size={13} /> {sched.teacherName}
                 </span>
               )}
               {sched.room && (
-                <span style={{
-                  fontSize: '0.82rem', color: 'var(--c-text-muted)',
-                  display: 'flex', alignItems: 'center', gap: 4,
-                }}>
+                <span style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
                   <MapPin size={13} /> {sched.room}
                 </span>
+              )}
+              {sched.status && sched.status !== 'active' && (
+                <span className="spark-badge spark-badge-amber">{sched.status}</span>
               )}
             </div>
           </article>
@@ -303,7 +232,7 @@ export function Schedule() {
                   const clsParsed = parseScheduleDetails(cls.schedule?.scheduleDetails ?? null);
                   const clsReadable = clsParsed
                     ? formatScheduleSummary(clsParsed)
-                    : cls.schedule?.scheduleDetails;
+                    : null;
 
                   return (
                     <div className="spark-list-item" key={cls.classId}>
@@ -323,10 +252,10 @@ export function Schedule() {
                               {clsReadable}
                             </p>
                           )}
-                          <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                          <div style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
                             {cls.teacher && (
-                              <span style={{ fontSize: '0.78rem', color: 'var(--c-text-subtle)' }}>
-                                GV: {cls.teacher}
+                              <span style={{ fontSize: '0.78rem', color: 'var(--c-text-subtle)', display: 'flex', alignItems: 'center', gap: 3 }}>
+                                <User size={11} /> {cls.teacher}
                               </span>
                             )}
                             {cls.warnings.length > 0 && (
@@ -344,7 +273,6 @@ export function Schedule() {
             </>
           )}
 
-          {/* Info note */}
           <div className="spark-card" style={{ padding: '12px 16px' }}>
             <p style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)', lineHeight: 1.5 }}>
               Lịch học được đồng bộ từ hệ thống CenterCare.

@@ -1,16 +1,87 @@
 import React, { useEffect, useState } from 'react';
-import { Ticket } from 'lucide-react';
+import { Copy, Ticket } from 'lucide-react';
 import { SparkPageHeader } from '../components/SparkPageHeader';
 import { SparkEmptyState } from '../components/SparkEmptyState';
 import { SparkSkeleton } from '../components/SparkSkeleton';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { StudentSelector } from '../components/StudentSelector';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
 import { getParentStudentViews, getStudentSelfView } from '../services/familyDataService';
 import type { LinkedStudentSummary, VoucherItem } from '../types/learningcare';
 
+const STATUS_BADGE: Record<string, string> = {
+  available: 'spark-badge-green',
+  used:      'spark-badge-gray',
+  expired:   'spark-badge-rose',
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  available: 'Khả dụng',
+  used:      'Đã dùng',
+  expired:   'Hết hạn',
+};
+
+function VoucherCard({ item }: { item: VoucherItem }) {
+  const [copied, setCopied] = React.useState(false);
+
+  const handleCopy = () => {
+    const code = item.code ?? item.id ?? '';
+    if (!code) return;
+    navigator.clipboard?.writeText(code).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }).catch(() => {});
+  };
+
+  const statusKey = item.status ?? 'available';
+
+  return (
+    <article className="spark-voucher" style={{
+      opacity: statusKey === 'expired' || statusKey === 'used' ? 0.65 : 1,
+    }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span className="vc-source">
+          <Ticket size={11} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />
+          {item.source ?? 'Ưu đãi'}
+        </span>
+        <span className={`spark-badge ${STATUS_BADGE[statusKey] ?? 'spark-badge-blue'}`}>
+          {STATUS_LABEL[statusKey] ?? statusKey}
+        </span>
+      </div>
+      <h3>{item.title ?? 'Voucher'}</h3>
+      <button
+        className="vc-code"
+        onClick={handleCopy}
+        type="button"
+        title={item.code ? 'Nhấn để sao chép' : undefined}
+        style={{ cursor: item.code ? 'pointer' : 'default' }}
+      >
+        <Ticket size={14} />
+        {item.code ?? item.id ?? '—'}
+        {item.code && (
+          <Copy size={12} style={{ marginLeft: 4, color: copied ? 'var(--c-success)' : 'var(--c-text-subtle)' }} />
+        )}
+      </button>
+      {copied && (
+        <p style={{ fontSize: '0.72rem', color: 'var(--c-success)', fontWeight: 600 }}>
+          Đã sao chép!
+        </p>
+      )}
+      {(item.validFrom || item.validTo) && (
+        <span className="vc-validity">
+          {item.validFrom && `Từ: ${item.validFrom}`}
+          {item.validFrom && item.validTo && ' · '}
+          {item.validTo && `Đến: ${item.validTo}`}
+        </span>
+      )}
+    </article>
+  );
+}
+
 export function Vouchers() {
   const { user, role } = useLearningCareAuth();
-  const [student, setStudent] = useState<LinkedStudentSummary | null>(null);
+  const [students, setStudents] = useState<LinkedStudentSummary[]>([]);
+  const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,24 +89,23 @@ export function Vouchers() {
     if (!user) return;
     setLoading(true);
 
-    const fetchStudent = async () => {
-      try {
-        if (role === 'PARENT') {
-          const students = await getParentStudentViews(user.uid);
-          setStudent(students[0] ?? null);
-        } else {
-          const self = await getStudentSelfView(user.uid);
-          setStudent(self);
-        }
-      } catch {
-        setError('Không thể tải voucher.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchStudent();
+    if (role === 'PARENT') {
+      getParentStudentViews(user.uid)
+        .then((result) => {
+          setStudents(result);
+          setSelectedId((prev) => prev || result[0]?.studentId || '');
+        })
+        .catch(() => setError('Không thể tải voucher.'))
+        .finally(() => setLoading(false));
+    } else {
+      getStudentSelfView(user.uid)
+        .then((self) => { if (self) { setStudents([self]); setSelectedId(self.studentId); } })
+        .catch(() => setError('Không thể tải voucher.'))
+        .finally(() => setLoading(false));
+    }
   }, [role, user]);
+
+  const student = students.find((s) => s.studentId === selectedId) ?? students[0] ?? null;
 
   if (loading) {
     return (
@@ -45,53 +115,33 @@ export function Vouchers() {
     );
   }
 
-  const voucherSection = student?.vouchers;
-  const items: VoucherItem[] = voucherSection?.items ?? [];
+  const items: VoucherItem[] = student?.vouchers?.items ?? [];
+  const availableCount = items.filter((i) => i.status === 'available').length;
 
   return (
     <section className="page-stack">
       <SparkPageHeader
         eyebrow="Ưu đãi"
         title="Voucher của bạn"
-        subtitle={`${items.length} voucher · Voucher được khóa theo tài khoản.`}
+        subtitle={items.length > 0
+          ? `${availableCount} khả dụng · ${items.length} tổng cộng`
+          : 'Voucher được khóa theo tài khoản'}
       />
 
       {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}
 
+      {role === 'PARENT' && students.length > 1 && (
+        <StudentSelector
+          students={students}
+          selectedId={student?.studentId ?? ''}
+          onSelect={setSelectedId}
+        />
+      )}
+
       {items.length > 0 ? (
         <div className="page-stack">
           {items.map((item, idx) => (
-            <article className="spark-voucher" key={item.id ?? idx}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="vc-source">
-                  <Ticket size={11} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />
-                  {item.source ?? 'Ưu đãi'}
-                </span>
-                <span className={`spark-badge ${
-                  item.status === 'available' ? 'spark-badge-green'
-                    : item.status === 'used' ? 'spark-badge-gray'
-                    : item.status === 'expired' ? 'spark-badge-rose'
-                    : 'spark-badge-blue'
-                }`}>
-                  {item.status === 'available' ? 'Khả dụng'
-                    : item.status === 'used' ? 'Đã dùng'
-                    : item.status === 'expired' ? 'Hết hạn'
-                    : item.status ?? '—'}
-                </span>
-              </div>
-              <h3>{item.title ?? 'Voucher'}</h3>
-              <div className="vc-code">
-                <Ticket size={14} />
-                {item.code ?? item.id}
-              </div>
-              {(item.validFrom || item.validTo) && (
-                <span className="vc-validity">
-                  {item.validFrom && `Từ: ${item.validFrom}`}
-                  {item.validFrom && item.validTo && ' · '}
-                  {item.validTo && `Đến: ${item.validTo}`}
-                </span>
-              )}
-            </article>
+            <VoucherCard key={item.id ?? idx} item={item} />
           ))}
         </div>
       ) : (

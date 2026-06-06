@@ -53,7 +53,7 @@ export function StudentBadges() {
         subtitle={earned.length > 0 ? `${earned.length} huy hiệu đã nhận` : 'Chưa có huy hiệu'}
       />
 
-      {error && <div className="spark-card" style={{ color: 'var(--c-error)' }}>{error}</div>}
+      {error && <div className="spark-error-banner" role="alert"><p>{error}</p></div>}
 
       {earned.length === 0 && (
         <SparkEmptyState

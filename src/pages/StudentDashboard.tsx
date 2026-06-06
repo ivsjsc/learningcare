@@ -3,10 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   Calendar,
+  CheckCircle,
   Clock,
+  CreditCard,
   GraduationCap,
   Star,
   Target,
+  Ticket,
   Trophy,
 } from 'lucide-react';
 import { MetricCard } from '../components/MetricCard';
@@ -16,6 +19,7 @@ import { SparkSkeleton } from '../components/SparkSkeleton';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
 import { getStudentSelfView } from '../services/familyDataService';
+import { formatScheduleLabel } from '../utils/scheduleUtils';
 import type { LinkedStudentSummary } from '../types/learningcare';
 
 export function StudentDashboard() {
@@ -48,8 +52,8 @@ export function StudentDashboard() {
     <section className="page-stack">
       <SparkPageHeader
         eyebrow="Học viên"
-        title="Hôm nay học gì?"
-        subtitle="Theo dõi mục tiêu, tiến độ và điểm thưởng cá nhân."
+        title="Tổng quan học tập"
+        subtitle="Theo dõi mục tiêu, tiến độ và lịch học của bạn."
       />
 
       {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}
@@ -62,7 +66,7 @@ export function StudentDashboard() {
               <span className="sc-code">{student.studentCode}</span>
               <h3>{student.studentName}</h3>
               <p className="sc-sub">
-                Lớp: {student.className ?? 'Đang cập nhật'}
+                {student.className ?? 'Đang cập nhật lớp'}
               </p>
             </div>
             <div style={{ textAlign: 'right' }}>
@@ -93,30 +97,105 @@ export function StudentDashboard() {
               variant="teal"
             />
             <MetricCard
-              label="Buổi nợ"
-              value={student.remainingSessions?.debtSessions ?? 0}
-              icon={<Clock size={16} />}
-              variant="amber"
-            />
-            <MetricCard
               label="Chuyên cần"
               value={student.attendance?.total > 0
                 ? `${Math.round(((student.attendance.present + student.attendance.late) / student.attendance.total) * 100)}%`
                 : '—'}
-              icon={<Calendar size={16} />}
+              icon={<CheckCircle size={16} />}
               variant="emerald"
             />
+            <MetricCard
+              label="Học phí"
+              value={student.tuition?.status === 'paid' ? 'Đã thanh toán'
+                : student.tuition?.status === 'unpaid' ? 'Chưa thanh toán'
+                : student.tuition?.status === 'partial' ? 'Thanh toán một phần'
+                : student.tuition?.status === 'overdue' ? 'Quá hạn'
+                : '—'}
+              hint={student.tuition?.estimatedRenewalDate
+                ? `Gia hạn: ${new Date(student.tuition.estimatedRenewalDate).toLocaleDateString('vi-VN')}`
+                : undefined}
+              icon={<CreditCard size={16} />}
+              variant={student.tuition?.status === 'overdue' ? 'rose' : 'emerald'}
+              onClick={() => navigate('/student/tuition')}
+            />
           </div>
+
+          {/* Schedule card — prominent */}
+          {student.schedule ? (
+            <div className="spark-card" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <div style={{
+                width: 48, height: 48, borderRadius: 'var(--r-md)',
+                background: 'var(--c-primary-bg)', display: 'grid', placeItems: 'center', flexShrink: 0,
+              }}>
+                <Calendar size={22} color="var(--c-primary)" />
+              </div>
+              <div style={{ flex: 1 }}>
+                <p style={{ fontSize: '0.78rem', color: 'var(--c-text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Lịch học
+                </p>
+                <p style={{ fontWeight: 700, color: 'var(--c-text)', fontSize: '1rem' }}>
+                  {student.schedule.className ?? 'Đang cập nhật'}
+                </p>
+                {(() => {
+                  const label = formatScheduleLabel(student.schedule.scheduleDetails);
+                  if (!label) return null;
+                  return (
+                    <p style={{ fontSize: '0.88rem', color: 'var(--c-primary)', marginTop: 4, fontWeight: 600 }}>
+                      {label}
+                    </p>
+                  );
+                })()}
+                {student.schedule.teacherName && (
+                  <p style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)', marginTop: 2 }}>
+                    GV: {student.schedule.teacherName}
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="spark-card" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <div style={{
+                width: 48, height: 48, borderRadius: 'var(--r-md)',
+                background: 'var(--c-surface-3)', display: 'grid', placeItems: 'center', flexShrink: 0,
+              }}>
+                <Calendar size={22} color="var(--c-text-subtle)" />
+              </div>
+              <div>
+                <p style={{ fontSize: '0.78rem', color: 'var(--c-text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Lịch học
+                </p>
+                <p style={{ fontSize: '0.88rem', color: 'var(--c-text-muted)' }}>
+                  Chưa có lịch học — trung tâm sẽ cập nhật.
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Quick actions */}
           <div className="spark-cta-row">
             <button
               className="spark-btn spark-btn-secondary spark-btn-sm"
-              onClick={() => navigate('/student/learning-path')}
+              onClick={() => navigate('/student/attendance')}
               type="button"
             >
-              <GraduationCap size={15} />
-              Lộ trình học
+              <CheckCircle size={15} />
+              Điểm danh
+            </button>
+            <button
+              className="spark-btn spark-btn-secondary spark-btn-sm"
+              onClick={() => navigate('/student/schedule')}
+              type="button"
+            >
+              <Calendar size={15} />
+              Lịch học
+            </button>
+            <button
+              className="spark-btn spark-btn-secondary spark-btn-sm"
+              onClick={() => navigate('/student/tuition')}
+              type="button"
+            >
+              <CreditCard size={15} />
+              Học phí
             </button>
             <button
               className="spark-btn spark-btn-secondary spark-btn-sm"
@@ -128,37 +207,21 @@ export function StudentDashboard() {
             </button>
             <button
               className="spark-btn spark-btn-secondary spark-btn-sm"
-              onClick={() => navigate('/student/badges')}
+              onClick={() => navigate('/student/rewards')}
               type="button"
             >
               <Trophy size={15} />
-              Huy hiệu
+              Điểm thưởng
+            </button>
+            <button
+              className="spark-btn spark-btn-secondary spark-btn-sm"
+              onClick={() => navigate('/student/vouchers')}
+              type="button"
+            >
+              <Ticket size={15} />
+              Voucher
             </button>
           </div>
-
-          {/* Schedule info */}
-          {student.schedule && (
-            <div className="spark-card" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <div style={{
-                width: 44, height: 44, borderRadius: 'var(--r-sm)',
-                background: 'var(--c-success-bg)', display: 'grid', placeItems: 'center', flexShrink: 0,
-              }}>
-                <Calendar size={20} color="var(--c-success)" />
-              </div>
-              <div>
-                <p style={{ fontSize: '0.78rem', color: 'var(--c-text-muted)', fontWeight: 600 }}>Lịch học</p>
-                <p style={{ fontWeight: 600, color: 'var(--c-text)' }}>
-                  {student.schedule.className ?? 'Đang cập nhật'}
-                </p>
-                {student.schedule.scheduleDetails && (
-                  <p style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)' }}>
-                    {student.schedule.scheduleDetails}
-                    {student.schedule.teacherName ? ` · GV: ${student.schedule.teacherName}` : ''}
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
 
           {/* Renewal reminder */}
           {student.remainingSessions?.remainingSessions != null

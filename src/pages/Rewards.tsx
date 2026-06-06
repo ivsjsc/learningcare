@@ -58,7 +58,7 @@ export function Rewards() {
         subtitle="Sổ điểm thưởng theo tài khoản và học viên."
       />
 
-      {error && <div className="spark-card" style={{ color: 'var(--c-error)' }}>{error}</div>}
+      {error && <div className="spark-error-banner" role="alert"><p>{error}</p></div>}
 
       {/* Points overview */}
       <article className="spark-card" style={{ textAlign: 'center' }}>

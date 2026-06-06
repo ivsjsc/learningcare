@@ -4,39 +4,29 @@ import {
   Calendar,
   CheckCircle,
   CreditCard,
-  Gift,
   GraduationCap,
   Home,
   LogOut,
   Settings,
-  Star,
-  Trophy,
 } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { signOutLearningCare } from '../firebase/auth';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
 
 const parentLinks = [
-  { to: '/parent/dashboard',     label: 'Tổng quan',   icon: Home },
-  { to: '/parent/schedule',      label: 'Lịch học',    icon: Calendar },
-  { to: '/parent/learning-path', label: 'Lộ trình',    icon: GraduationCap },
-  { to: '/parent/tuition',       label: 'Học phí',     icon: CreditCard },
-  { to: '/parent/vouchers',      label: 'Voucher',     icon: Gift },
-  { to: '/notifications',        label: 'Thông báo',   icon: Bell },
-  { to: '/settings',             label: 'Tài khoản',   icon: Settings },
+  { to: '/parent/dashboard',  label: 'Tổng quan', icon: Home },
+  { to: '/parent/schedule',   label: 'Lịch học',  icon: Calendar },
+  { to: '/parent/tuition',    label: 'Học phí',   icon: CreditCard },
+  { to: '/notifications',     label: 'Thông báo', icon: Bell },
+  { to: '/settings',          label: 'Tài khoản', icon: Settings },
 ];
 
 const studentLinks = [
-  { to: '/student/dashboard',     label: 'Tổng quan',   icon: Home },
-  { to: '/student/attendance',    label: 'Điểm danh',   icon: CheckCircle },
-  { to: '/student/vouchers',      label: 'Voucher',     icon: Gift },
-  { to: '/student/tuition',       label: 'Học phí',     icon: CreditCard },
-  { to: '/student/schedule',      label: 'Lịch học',    icon: Calendar },
-  { to: '/student/learning-path', label: 'Lộ trình',    icon: GraduationCap },
-  { to: '/student/goals',         label: 'Mục tiêu',    icon: Star },
-  { to: '/student/rewards',       label: 'Điểm thưởng', icon: Trophy },
-  { to: '/notifications',         label: 'Thông báo',   icon: Bell },
-  { to: '/settings',              label: 'Tài khoản',   icon: Settings },
+  { to: '/student/dashboard',     label: 'Tổng quan', icon: Home },
+  { to: '/student/attendance',    label: 'Điểm danh', icon: CheckCircle },
+  { to: '/student/learning-path', label: 'Lộ trình',  icon: GraduationCap },
+  { to: '/notifications',         label: 'Thông báo', icon: Bell },
+  { to: '/settings',              label: 'Tài khoản', icon: Settings },
 ];
 
 export function PortalShell() {

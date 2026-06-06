@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase/client';
 import type {
+  CmsAnnouncement,
   FamilyNotification,
   LinkedStudentSummary,
   ParentStudentLinkRequest,
@@ -55,6 +56,33 @@ export async function requestParentStudentLink(parentUserId: string, request: Pa
     source: 'learningcare_web',
     createdAt: serverTimestamp(),
   });
+}
+
+// ─── CMS public content ───
+
+export async function getActiveCmsAnnouncements(): Promise<CmsAnnouncement[]> {
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'learningCareCmsAnnouncements'),
+        where('isActive', '==', true),
+        limit(20),
+      ),
+    );
+    const now = new Date().toISOString();
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }) as CmsAnnouncement)
+      .filter((a) => {
+        // CMS uses publishAt/expireAt; fallback to startAt/endAt for compatibility
+        const publish = a.publishAt ?? a.startAt;
+        const expire = a.expireAt ?? a.endAt;
+        if (publish && String(publish) > now) return false;
+        if (expire && String(expire) < now) return false;
+        return true;
+      });
+  } catch {
+    return [];
+  }
 }
 
 // ─── Goals / Badges / Rewards (Phase 2 — real data) ───

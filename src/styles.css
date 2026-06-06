@@ -56,6 +56,9 @@
   --c-text-muted:    #6e6e73;
   --c-text-subtle:   #aeaeb2;
 
+  /* Error alias (--c-error → --c-danger backwards compat) */
+  --c-error: var(--c-danger);
+
   /* Gradients */
   --grad-primary:  linear-gradient(135deg, #0071e3 0%, #34aadc 100%);
   --grad-hero:     linear-gradient(135deg, #0071e3 0%, #5856d6 50%, #af52de 100%);
@@ -625,6 +628,15 @@ a { color: var(--c-primary); text-decoration: none; }
   font-size: 0.78rem;
   color: var(--c-text-muted);
 }
+button.vc-code, button.spark-voucher .vc-code {
+  border: 1.5px dashed var(--c-warning);
+  background: white;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease);
+}
+button.vc-code:hover {
+  background: var(--c-warning-bg);
+}
 
 /* ── Form fields ── */
 .spark-field {
@@ -1182,7 +1194,7 @@ a { color: var(--c-primary); text-decoration: none; }
   left: 0; right: 0; bottom: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 1px;
   padding: var(--s-2) var(--s-2) calc(var(--s-2) + env(safe-area-inset-bottom));
   background: rgba(255,255,255,0.92);

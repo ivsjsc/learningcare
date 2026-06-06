@@ -7,6 +7,7 @@ import {
   CreditCard,
   GraduationCap,
   Ticket,
+  Users,
 } from 'lucide-react';
 import { MetricCard } from '../components/MetricCard';
 import { SparkPageHeader } from '../components/SparkPageHeader';
@@ -16,11 +17,8 @@ import { ErrorBanner } from '../components/ErrorBanner';
 import { StudentSelector } from '../components/StudentSelector';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
 import { getParentStudentViews } from '../services/familyDataService';
+import { formatScheduleLabel } from '../utils/scheduleUtils';
 import type { LinkedStudentSummary } from '../types/learningcare';
-
-function formatVND(amount: number): string {
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
-}
 
 export function ParentDashboard() {
   const { user } = useLearningCareAuth();
@@ -81,7 +79,6 @@ export function ParentDashboard() {
               <h3>{student.studentName}</h3>
               <p className="sc-sub">
                 {student.className ?? 'Đang cập nhật lớp'}
-                {student.schedule?.teacherName ? ` · GV: ${student.schedule.teacherName}` : ''}
               </p>
             </div>
             <div style={{ textAlign: 'right' }}>
@@ -126,12 +123,65 @@ export function ParentDashboard() {
                 : student.tuition?.status === 'partial' ? 'Thanh toán một phần'
                 : student.tuition?.status === 'overdue' ? 'Quá hạn'
                 : '—'}
-              hint={student.tuition?.estimatedRenewalDate}
+              hint={student.tuition?.estimatedRenewalDate
+                ? `Gia hạn: ${new Date(student.tuition.estimatedRenewalDate).toLocaleDateString('vi-VN')}`
+                : undefined}
               icon={<CreditCard size={16} />}
               variant={student.tuition?.status === 'overdue' ? 'rose' : 'emerald'}
               onClick={() => navigate('/parent/tuition')}
             />
           </div>
+
+          {/* Schedule card — prominent */}
+          {student.schedule ? (
+            <div className="spark-card" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <div style={{
+                width: 48, height: 48, borderRadius: 'var(--r-md)',
+                background: 'var(--c-primary-bg)', display: 'grid', placeItems: 'center', flexShrink: 0,
+              }}>
+                <Calendar size={22} color="var(--c-primary)" />
+              </div>
+              <div style={{ flex: 1 }}>
+                <p style={{ fontSize: '0.78rem', color: 'var(--c-text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Lịch học
+                </p>
+                <p style={{ fontWeight: 700, color: 'var(--c-text)', fontSize: '1rem' }}>
+                  {student.schedule.className ?? 'Đang cập nhật'}
+                </p>
+                {(() => {
+                  const label = formatScheduleLabel(student.schedule.scheduleDetails);
+                  if (!label) return null;
+                  return (
+                    <p style={{ fontSize: '0.88rem', color: 'var(--c-primary)', marginTop: 4, fontWeight: 600 }}>
+                      {label}
+                    </p>
+                  );
+                })()}
+                {student.schedule.teacherName && (
+                  <p style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)', marginTop: 2 }}>
+                    GV: {student.schedule.teacherName}
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="spark-card" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <div style={{
+                width: 48, height: 48, borderRadius: 'var(--r-md)',
+                background: 'var(--c-surface-3)', display: 'grid', placeItems: 'center', flexShrink: 0,
+              }}>
+                <Calendar size={22} color="var(--c-text-subtle)" />
+              </div>
+              <div>
+                <p style={{ fontSize: '0.78rem', color: 'var(--c-text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Lịch học
+                </p>
+                <p style={{ fontSize: '0.88rem', color: 'var(--c-text-muted)' }}>
+                  Chưa có lịch học — trung tâm sẽ cập nhật.
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Quick action CTAs */}
           <div className="spark-cta-row">
@@ -145,20 +195,30 @@ export function ParentDashboard() {
             </button>
             <button
               className="spark-btn spark-btn-secondary spark-btn-sm"
-              onClick={() => navigate('/parent/schedule')}
-              type="button"
-            >
-              <Calendar size={15} />
-              Lịch học
-            </button>
-            <button
-              className="spark-btn spark-btn-secondary spark-btn-sm"
               onClick={() => navigate('/parent/attendance')}
               type="button"
             >
               <BookOpen size={15} />
               Điểm danh
             </button>
+            <button
+              className="spark-btn spark-btn-secondary spark-btn-sm"
+              onClick={() => navigate('/parent/vouchers')}
+              type="button"
+            >
+              <Ticket size={15} />
+              Voucher
+            </button>
+            {students.length > 1 && (
+              <button
+                className="spark-btn spark-btn-secondary spark-btn-sm"
+                onClick={() => navigate('/parent/students')}
+                type="button"
+              >
+                <Users size={15} />
+                Học viên ({students.length})
+              </button>
+            )}
           </div>
 
           {/* Renewal reminder */}
@@ -172,30 +232,6 @@ export function ParentDashboard() {
                 Học viên còn {student.remainingSessions.remainingSessions} buổi.
                 Vui lòng liên hệ trung tâm để tái ghi danh.
               </p>
-            </div>
-          )}
-
-          {/* Schedule info */}
-          {student.schedule && (
-            <div className="spark-card" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              <div style={{
-                width: 44, height: 44, borderRadius: 'var(--r-sm)',
-                background: 'var(--c-primary-bg)', display: 'grid', placeItems: 'center', flexShrink: 0,
-              }}>
-                <Calendar size={20} color="var(--c-primary)" />
-              </div>
-              <div>
-                <p style={{ fontSize: '0.78rem', color: 'var(--c-text-muted)', fontWeight: 600 }}>Lịch học</p>
-                <p style={{ fontWeight: 600, color: 'var(--c-text)' }}>
-                  {student.schedule.className ?? 'Đang cập nhật'}
-                </p>
-                {student.schedule.scheduleDetails && (
-                  <p style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)' }}>
-                    {student.schedule.scheduleDetails}
-                    {student.schedule.teacherName ? ` · GV: ${student.schedule.teacherName}` : ''}
-                  </p>
-                )}
-              </div>
             </div>
           )}
         </>

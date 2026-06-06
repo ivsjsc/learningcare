@@ -5,13 +5,29 @@ import { SparkPageHeader } from '../components/SparkPageHeader';
 import { SparkEmptyState } from '../components/SparkEmptyState';
 import { SparkSkeleton } from '../components/SparkSkeleton';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { StudentSelector } from '../components/StudentSelector';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
 import { getParentStudentViews, getStudentSelfView } from '../services/familyDataService';
 import type { LinkedStudentSummary } from '../types/learningcare';
 
+const STATUS_LABEL: Record<string, string> = {
+  present: 'Có mặt',
+  late:    'Đi trễ',
+  absent:  'Vắng',
+  excused: 'Có phép',
+};
+
+const STATUS_BADGE: Record<string, string> = {
+  present: 'spark-badge-green',
+  late:    'spark-badge-amber',
+  absent:  'spark-badge-rose',
+  excused: 'spark-badge-blue',
+};
+
 export function Attendance() {
   const { user, role } = useLearningCareAuth();
-  const [student, setStudent] = useState<LinkedStudentSummary | null>(null);
+  const [students, setStudents] = useState<LinkedStudentSummary[]>([]);
+  const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,24 +35,23 @@ export function Attendance() {
     if (!user) return;
     setLoading(true);
 
-    const fetchStudent = async () => {
-      try {
-        if (role === 'PARENT') {
-          const students = await getParentStudentViews(user.uid);
-          setStudent(students[0] ?? null);
-        } else {
-          const self = await getStudentSelfView(user.uid);
-          setStudent(self);
-        }
-      } catch {
-        setError('Không thể tải dữ liệu điểm danh.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchStudent();
+    if (role === 'PARENT') {
+      getParentStudentViews(user.uid)
+        .then((result) => {
+          setStudents(result);
+          setSelectedId((prev) => prev || result[0]?.studentId || '');
+        })
+        .catch(() => setError('Không thể tải dữ liệu điểm danh.'))
+        .finally(() => setLoading(false));
+    } else {
+      getStudentSelfView(user.uid)
+        .then((self) => { if (self) { setStudents([self]); setSelectedId(self.studentId); } })
+        .catch(() => setError('Không thể tải dữ liệu điểm danh.'))
+        .finally(() => setLoading(false));
+    }
   }, [role, user]);
+
+  const student = students.find((s) => s.studentId === selectedId) ?? students[0] ?? null;
 
   if (loading) {
     return (
@@ -52,6 +67,10 @@ export function Attendance() {
     ? Math.round(((att!.present + att!.late) / total) * 100)
     : 0;
 
+  const rateColor = attendanceRate >= 80 ? 'var(--c-success)'
+    : attendanceRate >= 60 ? 'var(--c-warning)'
+    : 'var(--c-danger)';
+
   return (
     <section className="page-stack">
       <SparkPageHeader
@@ -62,23 +81,38 @@ export function Attendance() {
 
       {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}
 
+      {role === 'PARENT' && students.length > 1 && (
+        <StudentSelector
+          students={students}
+          selectedId={student?.studentId ?? ''}
+          onSelect={setSelectedId}
+        />
+      )}
+
       {att && total > 0 ? (
         <>
           {/* Attendance rate card */}
           <article className="spark-card" style={{ textAlign: 'center' }}>
+            {student && (
+              <p style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--c-text-muted)', marginBottom: 4 }}>
+                {student.studentName}
+                {student.className ? ` · ${student.className}` : ''}
+              </p>
+            )}
             <p style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--c-text-muted)', marginBottom: 12 }}>
               Tỷ lệ chuyên cần
             </p>
             <div className="spark-progress-bar" style={{ height: 10, marginBottom: 8 }}>
               <div
-                className={`bar-fill ${attendanceRate >= 80 ? 'green' : attendanceRate >= 60 ? 'amber' : ''}`}
+                className="bar-fill"
                 style={{
                   width: `${attendanceRate}%`,
-                  background: attendanceRate < 60 ? 'var(--c-danger)' : undefined,
+                  background: rateColor,
+                  transition: 'width 0.6s ease',
                 }}
               />
             </div>
-            <p style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--c-text)', letterSpacing: '-0.02em' }}>
+            <p style={{ fontSize: '1.8rem', fontWeight: 800, color: rateColor, letterSpacing: '-0.02em' }}>
               {attendanceRate}%
             </p>
             <p style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)', marginTop: 4 }}>
@@ -98,6 +132,7 @@ export function Attendance() {
             <MetricCard
               label="Đi trễ"
               value={att.late}
+              hint={total > 0 ? `${Math.round((att.late / total) * 100)}%` : undefined}
               icon={<Clock size={16} />}
               variant="amber"
             />
@@ -116,28 +151,31 @@ export function Attendance() {
             />
           </div>
 
-          {/* Recent attendance */}
+          {/* Recent attendance history */}
           {att.recent.length > 0 && (
             <>
               <p style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--c-text-muted)', marginTop: 8 }}>
-                Lịch sử gần đây
+                Lịch sử gần đây ({att.recent.length} buổi)
               </p>
               <article className="spark-list">
                 {att.recent.map((record, idx) => (
                   <div className="spark-list-item" key={idx}>
                     <div className="spark-list-item-row">
-                      <span className="list-title">{record.date ?? '—'}</span>
-                      <span className={`spark-badge ${
-                        record.status === 'present' ? 'spark-badge-green'
-                          : record.status === 'late' ? 'spark-badge-amber'
-                          : record.status === 'absent' ? 'spark-badge-rose'
-                          : 'spark-badge-blue'
-                      }`}>
-                        {record.status === 'present' ? 'Có mặt'
-                          : record.status === 'late' ? 'Đi trễ'
-                          : record.status === 'absent' ? 'Vắng'
-                          : record.status === 'excused' ? 'Có phép'
-                          : record.status}
+                      <div>
+                        <span className="list-title">{record.date ?? '—'}</span>
+                        {record.classId && (
+                          <span style={{ fontSize: '0.78rem', color: 'var(--c-text-subtle)', marginLeft: 8 }}>
+                            {record.classId}
+                          </span>
+                        )}
+                        {record.note && (
+                          <p style={{ fontSize: '0.78rem', color: 'var(--c-text-muted)', marginTop: 2, fontStyle: 'italic' }}>
+                            {record.note}
+                          </p>
+                        )}
+                      </div>
+                      <span className={`spark-badge ${STATUS_BADGE[record.status ?? ''] ?? 'spark-badge-gray'}`}>
+                        {STATUS_LABEL[record.status ?? ''] ?? record.status ?? '—'}
                       </span>
                     </div>
                   </div>
@@ -146,7 +184,6 @@ export function Attendance() {
             </>
           )}
 
-          {/* Info note */}
           <div className="spark-card" style={{ padding: '12px 16px' }}>
             <p style={{ fontSize: '0.82rem', color: 'var(--c-text-muted)', lineHeight: 1.5 }}>
               Buổi học bị hủy hoặc nghỉ có phép không tính vào số buổi đã sử dụng.

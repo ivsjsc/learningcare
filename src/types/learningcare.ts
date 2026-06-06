@@ -23,6 +23,8 @@ export interface LinkedStudentSummary {
   classes: ClassEntry[];
   summary: DashboardSummary;
 
+
+
   // Metadata
   permissions: Record<string, unknown> | null;
   sourceTenantId: string;
@@ -135,6 +137,24 @@ export interface DashboardSummary {
   unpaidTuitionCount: number;
   hasMissingTuitionPrice: boolean;
   hasMissingSchedule: boolean;
+}
+
+// ─── CMS content ───
+
+export interface CmsAnnouncement {
+  id: string;
+  title: string;
+  body?: string;
+  content?: string;
+  type?: string;
+  isActive?: boolean;
+  publishAt?: string;
+  expireAt?: string;
+  startAt?: string;
+  endAt?: string;
+  audience?: string | string[];
+  isPinned?: boolean;
+  createdAt?: unknown;
 }
 
 // ─── Notifications ───
