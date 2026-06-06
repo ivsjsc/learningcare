@@ -1,6 +1,6 @@
 <view class="container">
   <view class="login-header">
-    <image class="logo" src="/public/logo.png" mode="aspectFit"></image>
+    <image class="logo" src="/images/logo.png" mode="aspectFit"></image>
     <text class="title">Đăng nhập LearningCare</text>
     <text class="subtitle">Sử dụng tài khoản IVS để tiếp tục</text>
   </view>

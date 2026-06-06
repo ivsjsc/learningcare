@@ -4,13 +4,22 @@
 
 const { defineSecret } = require('firebase-functions/params');
 const { onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { InAppNotificationProvider } = require('./notificationProviders.cjs');
 
-// Firebase app is initialized in index-unified.js - use getFirestore() directly
+let appInitialized = false;
+function ensureInitialized() {
+  if (!appInitialized) {
+    initializeApp();
+    appInitialized = true;
+  }
+}
+
 const inAppProvider = new InAppNotificationProvider();
 
 function getDb() {
+  ensureInitialized();
   return getFirestore();
 }
 
