@@ -60,25 +60,7 @@ export function Rewards() {
 
       {error && <div className="spark-error-banner" role="alert"><p>{error}</p></div>}
 
-      {/* Points overview */}
-      <article className="spark-card" style={{ textAlign: 'center' }}>
-        <div style={{
-          width: 64, height: 64, borderRadius: '50%',
-          background: 'linear-gradient(135deg, var(--c-warning-bg), #fde68a40)',
-          display: 'grid', placeItems: 'center',
-          margin: '0 auto 16px',
-        }}>
-          <Trophy size={28} color="var(--c-warning)" />
-        </div>
-        <p style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--c-text)', letterSpacing: '-0.02em' }}>
-          {rewards?.totalPoints ?? 0}
-        </p>
-        <p style={{ fontSize: '0.88rem', color: 'var(--c-text-muted)', marginTop: 4 }}>
-          Điểm thưởng
-        </p>
-      </article>
-
-      {/* Empty state - no data at all */}
+      {/* Empty state - no data at all (show first, hide stats) */}
       {!rewards && !error && (
         <SparkEmptyState
           icon={<Trophy size={28} />}
@@ -87,7 +69,7 @@ export function Rewards() {
         />
       )}
 
-      {/* Empty state - has document but all zeros */}
+      {/* Empty state - has document but all zeros (show first, hide stats) */}
       {rewards && rewards.totalPoints === 0 && rewards.entries.length === 0 && !error && (
         <SparkEmptyState
           icon={<Calendar size={28} />}
@@ -96,8 +78,28 @@ export function Rewards() {
         />
       )}
 
-      {/* Stats */}
-      {rewards && (
+      {/* Points overview - only show when there's actual data or entries */}
+      {rewards && (rewards.totalPoints > 0 || rewards.entries.length > 0) && (
+        <article className="spark-card" style={{ textAlign: 'center' }}>
+          <div style={{
+            width: 64, height: 64, borderRadius: '50%',
+            background: 'linear-gradient(135deg, var(--c-warning-bg), #fde68a40)',
+            display: 'grid', placeItems: 'center',
+            margin: '0 auto 16px',
+          }}>
+            <Trophy size={28} color="var(--c-warning)" />
+          </div>
+          <p style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--c-text)', letterSpacing: '-0.02em' }}>
+            {rewards.totalPoints}
+          </p>
+          <p style={{ fontSize: '0.88rem', color: 'var(--c-text-muted)', marginTop: 4 }}>
+            Điểm thưởng
+          </p>
+        </article>
+      )}
+
+      {/* Stats - only show when there's actual data */}
+      {rewards && (rewards.totalPresent > 0 || rewards.totalLate > 0 || rewards.totalAbsent > 0) && (
         <div className="spark-metric-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
           <div className="spark-achievement">
             <div className="ach-icon" style={{ background: 'var(--c-success-bg)' }}>
