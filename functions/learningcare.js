@@ -392,6 +392,7 @@ exports.createOrLinkLearningCareParent = onCall({ region: REGION }, async (reque
   await db.collection('familyStudentViews').doc(familyId)
     .collection('students').doc(studentId).set({
       studentId,
+      studentCode: studentData.studentCode || studentData.student_code || studentId,
       studentName: studentData.name || studentId,
       familyId,
       sourceTenantId: tenantId,
@@ -557,6 +558,7 @@ exports.createOrLinkLearningCareStudent = onCall({ region: REGION }, async (requ
       .collection('students').doc(studentId);
     batch.set(viewRef, {
       studentId,
+      studentCode: studentData.studentCode || studentData.student_code || studentId,
       studentName: studentData.name || studentId,
       familyId,
       sourceTenantId: tenantId,
@@ -1166,6 +1168,26 @@ exports.backfillLearningCareStudentView = onCall({ region: REGION }, async (requ
   }
   const studentData = studentSnap.data();
 
+  // Build the FULL projection so "Sync views" refreshes schedule, tuition,
+  // remaining sessions, attendance… — not just the minimal identity fields.
+  const projection = await buildLearningCareStudentProjection(db, tenantId, studentId);
+  const projectionFields = projection ? {
+    ...projection.student,
+    schedule: projection.schedule,
+    tuition: projection.tuition,
+    remainingSessions: projection.remainingSessions,
+    attendance: projection.attendance,
+    vouchers: projection.vouchers,
+    teacherNotes: projection.teacherNotes,
+    classes: projection.classes,
+    summary: projection.summary,
+    multiClassWarning: projection.multiClassWarning || null,
+    projectionSyncedAt: projection.syncedAt,
+    tuitionSummary: projection.tuitionSummary,
+    recentInvoices: projection.recentInvoices,
+    recentPayments: projection.recentPayments,
+  } : {};
+
   // Find all active parentStudentLinks for this student under this tenant
   const linksSnap = await db.collection('parentStudentLinks')
     .where('studentId', '==', studentId)
@@ -1180,6 +1202,7 @@ exports.backfillLearningCareStudentView = onCall({ region: REGION }, async (requ
     await db.collection('familyStudentViews').doc(familyId)
       .collection('students').doc(studentId).set({
         studentId,
+        studentCode: studentData.studentCode || studentData.student_code || studentId,
         studentName: studentData.name || studentId,
         familyId,
         sourceTenantId: tenantId,
@@ -1191,6 +1214,7 @@ exports.backfillLearningCareStudentView = onCall({ region: REGION }, async (requ
         status: studentData.status || 'active',
         phone: studentData.phone || null,
         email: studentData.email || null,
+        ...projectionFields,
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
     updated++;
@@ -1201,6 +1225,7 @@ exports.backfillLearningCareStudentView = onCall({ region: REGION }, async (requ
     const sUid = studentData.studentUserId || studentData.userUid;
     await db.collection('studentSelfViews').doc(sUid).set({
       studentId,
+      studentCode: studentData.studentCode || studentData.student_code || studentId,
       studentName: studentData.name || studentId,
       sourceTenantId: tenantId,
       classId: studentData.class_id || null,
@@ -1208,6 +1233,7 @@ exports.backfillLearningCareStudentView = onCall({ region: REGION }, async (requ
       status: studentData.status || 'active',
       phone: studentData.phone || null,
       email: studentData.email || null,
+      ...projectionFields,
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
   }
@@ -2340,20 +2366,43 @@ function _buildRecentPayments(allTuition, limit = 10) {
   }));
 }
 
-function _buildRemainingSessionsSection(rec, attendanceCounts) {
-  if (!rec) return null;
-  const sessionsCount = Number(rec.sessions_count || 0);
-  const remainingSessions = rec.remaining_sessions != null ? Number(rec.remaining_sessions) : null;
-  const debtSessions = rec.debt_sessions != null ? Number(rec.debt_sessions) : null;
+function _buildRemainingSessionsSection(records, attendanceCounts) {
+  // Accepts a single tuition record (legacy) or an array of tuition records.
+  const list = (Array.isArray(records) ? records : (records ? [records] : []))
+    .filter(Boolean);
+  if (list.length === 0) return null;
+  const primary = list[0];
 
+  // Mirror CenterCare admin math: paid sessions = Σ sessions_count of PAID
+  // invoices; consumed = present + late + absent (excused does not consume).
+  const paidSessions = list
+    .filter(r => String(r.status || '').toLowerCase() === 'paid')
+    .reduce((sum, r) => sum + (Number(r.sessions_count) || 0), 0);
+  const totalSessions = list.reduce((sum, r) => sum + (Number(r.sessions_count) || 0), 0);
+  const sessionsCount = paidSessions > 0 ? paidSessions : totalSessions;
+
+  const explicitRemaining = primary.remaining_sessions != null ? Number(primary.remaining_sessions) : null;
+  const debtSessions = primary.debt_sessions != null ? Number(primary.debt_sessions) : null;
+
+  const attended = attendanceCounts
+    ? (attendanceCounts.present || 0) + (attendanceCounts.late || 0)
+    : null;
+  const consumed = attendanceCounts
+    ? (attendanceCounts.present || 0) + (attendanceCounts.late || 0) + (attendanceCounts.absent || 0)
+    : null;
+
+  let remainingSessions;
   let usedSessions;
-  if (remainingSessions != null) {
-    usedSessions = Math.max(0, sessionsCount - remainingSessions);
-  } else if (attendanceCounts) {
-    // Fallback: derive from attendance when remaining_sessions not tracked in tuition
-    usedSessions = (attendanceCounts.present || 0) + (attendanceCounts.late || 0);
+  if (explicitRemaining != null) {
+    remainingSessions = explicitRemaining;
+    usedSessions = Math.max(0, sessionsCount - explicitRemaining);
   } else {
-    usedSessions = null;
+    // Derive from paid invoices + attendance when remaining_sessions is not
+    // tracked in tuition (same formula as the CenterCare student detail view).
+    remainingSessions = sessionsCount > 0 && consumed != null
+      ? Math.max(0, sessionsCount - consumed)
+      : null;
+    usedSessions = attended;
   }
 
   return {
@@ -2361,8 +2410,8 @@ function _buildRemainingSessionsSection(rec, attendanceCounts) {
     remainingSessions,
     usedSessions,
     debtSessions,
-    estimatedRenewalDate: rec.estimated_renewal_date || null,
-    syncedAt: toDateString(rec.sessions_synced_at) || null,
+    estimatedRenewalDate: primary.estimated_renewal_date || null,
+    syncedAt: toDateString(primary.sessions_synced_at) || null,
   };
 }
 
@@ -2607,16 +2656,34 @@ async function buildLearningCareStudentProjection(db, tenantId, studentId) {
   if (!studentSnap.exists) return null;
   const sd = studentSnap.data();
 
-  // 2. All active enrollments → unique class IDs; fallback to student.class_id
+  // 2. All active enrollments → unique class IDs; fallback chain mirrors
+  //    CenterCare admin resolution: student.class_id → class_ids[] →
+  //    class_name/class_names matched against the classes collection.
   const enrollSnap = await db.collection('users').doc(tenantId)
     .collection('enrollments')
     .where('student_id', '==', studentId)
     .where('status', '==', 'active')
     .get();
   const activeEnrollments = enrollSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-  const rawClassIds = activeEnrollments.length > 0
-    ? activeEnrollments.map(e => e.class_id).filter(Boolean)
-    : (sd.class_id ? [sd.class_id] : []);
+  const rawClassIds = activeEnrollments.map(e => e.class_id).filter(Boolean);
+  if (rawClassIds.length === 0 && sd.class_id) {
+    rawClassIds.push(String(sd.class_id).trim());
+  }
+  if (rawClassIds.length === 0 && Array.isArray(sd.class_ids)) {
+    rawClassIds.push(...sd.class_ids.map(v => String(v).trim()).filter(Boolean));
+  }
+  if (rawClassIds.length === 0) {
+    const classNames = [sd.class_name, ...(Array.isArray(sd.class_names) ? sd.class_names : [])]
+      .map(v => String(v || '').trim()).filter(Boolean);
+    if (classNames.length > 0) {
+      const byNameSnap = await db.collection('users').doc(tenantId)
+        .collection('classes')
+        .where('name', 'in', [...new Set(classNames)].slice(0, 10))
+        .get()
+        .catch(() => ({ docs: [] }));
+      byNameSnap.docs.forEach(d => rawClassIds.push(d.id));
+    }
+  }
   const uniqueClassIds = [...new Set(rawClassIds)];
 
   // 3. Load classes, tuition, attendance, progress in parallel
@@ -2663,12 +2730,16 @@ async function buildLearningCareStudentProjection(db, tenantId, studentId) {
     const classData = classDataMap[cid] || null;
     const schedule = classData ? _buildScheduleSection(classData) : null;
 
-    // Prefer class-scoped tuition; fall back to student-scoped (scope='student')
+    // Prefer class-scoped tuition; fall back to student-scoped (scope='student').
+    // For single-class students, any tuition record of the student is safe to use.
     const classTuition = sortTuition(allTuition.filter(t => t.class_id === cid));
     const primaryTuition = classTuition[0] || null;
-    const fallbackTuition = studentScopedTuition[0] || null;
-    const effectiveTuition = primaryTuition || fallbackTuition;
-    const tuitionScope = primaryTuition ? 'class' : (fallbackTuition ? 'student' : null);
+    const fallbackTuitionList = studentScopedTuition.length > 0
+      ? studentScopedTuition
+      : (uniqueClassIds.length === 1 ? sortTuition(allTuition) : []);
+    const effectiveTuitionList = classTuition.length > 0 ? classTuition : fallbackTuitionList;
+    const effectiveTuition = effectiveTuitionList[0] || null;
+    const tuitionScope = primaryTuition ? 'class' : (effectiveTuition ? 'student' : null);
 
     const tuitionSection = effectiveTuition
       ? { ..._buildTuitionSection(effectiveTuition), scope: tuitionScope } : null;
@@ -2676,7 +2747,7 @@ async function buildLearningCareStudentProjection(db, tenantId, studentId) {
     const classAttendance = allAttendance.filter(r => r.class_id === cid);
     const attendanceSection = _buildAttendanceSection(classAttendance);
     const remainingSessionsSection = effectiveTuition
-      ? { ..._buildRemainingSessionsSection(effectiveTuition, attendanceSection), scope: tuitionScope } : null;
+      ? { ..._buildRemainingSessionsSection(effectiveTuitionList, attendanceSection), scope: tuitionScope } : null;
     const classNotes = allProgress.filter(r => r.class_id === cid);
     const teacherNotesSection = _buildTeacherNotesSection(classNotes);
 
@@ -2741,11 +2812,11 @@ async function buildLearningCareStudentProjection(db, tenantId, studentId) {
 
   if (!first) {
     // No enrollment – try any tuition record
-    const anyTuition = sortTuition(allTuition)[0] || null;
+    const anyTuitionList = sortTuition(allTuition);
     topAttendance = _buildAttendanceSection(allAttendance);
-    if (anyTuition) {
-      topTuition = { ..._buildTuitionSection(anyTuition), scope: 'student' };
-      topRemainingSessions = { ..._buildRemainingSessionsSection(anyTuition, topAttendance), scope: 'student' };
+    if (anyTuitionList.length > 0) {
+      topTuition = { ..._buildTuitionSection(anyTuitionList[0]), scope: 'student' };
+      topRemainingSessions = { ..._buildRemainingSessionsSection(anyTuitionList, topAttendance), scope: 'student' };
     }
   }
 
@@ -2783,7 +2854,9 @@ async function buildLearningCareStudentProjection(db, tenantId, studentId) {
     // Backward-compatible top-level fields
     student: {
       studentId,
-      studentCode: sd.studentCode || sd.student_code || null,
+      // CenterCare uses the student doc ID (e.g. STU001) as the public code,
+      // so fall back to it when no explicit code field exists.
+      studentCode: sd.studentCode || sd.student_code || sd.learningCareAccount?.loginCode || studentId,
       studentName: sd.name || studentId,
       className: primaryClassName,
       classId: first?.classId || null,

@@ -27,6 +27,14 @@ service cloud.firestore {
       return hasLearningCareRole('STUDENT');
     }
 
+    function isLearningCarePrivileged() {
+      return request.auth != null
+        && (
+          request.auth.token.learningCareRole in ['OWNER', 'ADMIN', 'STAFF']
+          || request.auth.token.role in ['owner', 'admin', 'staff']
+        );
+    }
+
     function hasTokenStudentId(studentId) {
       return request.auth != null
         && (
@@ -126,7 +134,9 @@ service cloud.firestore {
     }
 
     match /parentStudentLinks/{linkId} {
-      allow read: if (
+      // OWNER/ADMIN/STAFF need read access so CenterCare can show the
+      // "Phụ huynh đã liên kết" list in the student detail modal.
+      allow read: if isLearningCarePrivileged() || (
         isLearningCareParent()
         && resource.data.parentUserId == request.auth.uid
       ) || (

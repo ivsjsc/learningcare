@@ -1276,7 +1276,7 @@ button.vc-code:hover {
   background: rgba(255,255,255,0.05);
 }
 .student-card > * { position: relative; z-index: 1; }
-.student-card .sc-code { opacity: 0.8; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; }
+.student-card .sc-code { display: block; opacity: 0.9; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .student-card h3 { margin: var(--s-1) 0; font-size: 1.3rem; font-weight: 700; letter-spacing: -0.01em; }
 .student-card .sc-sub { font-size: 0.85rem; opacity: 0.85; }
 .student-card .sc-percent { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }

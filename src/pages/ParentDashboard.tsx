@@ -75,8 +75,8 @@ export function ParentDashboard() {
           {/* Student hero card */}
           <article className="student-card">
             <div>
-              {student.studentCode && <span className="sc-code">{student.studentCode}</span>}
               <h3>{student.studentName}</h3>
+              <span className="sc-code">Mã HV: {student.studentCode ?? student.studentId}</span>
               <p className="sc-sub">
                 {student.className ?? 'Đang cập nhật lớp'}
               </p>

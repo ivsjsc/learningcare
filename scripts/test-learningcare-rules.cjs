@@ -270,8 +270,15 @@ async function run() {
     }).firestore();
     const unauth = testEnv.unauthenticatedContext().firestore();
 
+    const staffAdmin = testEnv.authenticatedContext('centerA', {
+      role: 'admin',
+    }).firestore();
+
     await assertSucceeds(getDoc(doc(parentA, 'parentStudentLinks', 'parentA_studentA')));
     await assertSucceeds(getDoc(doc(studentA, 'parentStudentLinks', 'parentA_studentA')));
+    // OWNER/ADMIN/STAFF read links so CenterCare can render "Phụ huynh đã liên kết"
+    await assertSucceeds(getDoc(doc(staffAdmin, 'parentStudentLinks', 'parentA_studentA')));
+    await assertFails(setDoc(doc(staffAdmin, 'parentStudentLinks', 'parentA_studentA'), { hacked: true }, { merge: true }));
     await assertFails(getDoc(doc(parentA, 'parentStudentLinks', 'parentB_studentB')));
     await assertFails(getDoc(doc(noClaim, 'parentStudentLinks', 'parentA_studentA')));
     await assertFails(setDoc(doc(parentA, 'parentStudentLinks', 'parentA_studentC'), {
