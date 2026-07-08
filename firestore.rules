@@ -1,44 +1,330 @@
-// ╔══════════════════════════════════════════════════════════════════╗
-// ║  WARNING: This file is for LOCAL EMULATOR TESTING only.         ║
-// ║  DO NOT deploy from learningcare/.                              ║
-// ║  The authoritative rules live in centercare/firestore.rules     ║
-// ║  which contains BOTH centercare + learningcare rules.           ║
-// ╚══════════════════════════════════════════════════════════════════╝
+// ╔══════════════════════════════════════════════════════════════════════╗
+// ║  IVS CENTERCARE + LEARNINGCARE + ELEARNERS FIRESTORE RULES          ║
+// ║  SINGLE PRODUCTION SOURCE OF TRUTH                                  ║
+// ║                                                                      ║
+// ║  Project Firestore ivscentercare is shared by 3 apps:              ║
+// ║  - CenterCare                                                        ║
+// ║  - LearningCare                                                      ║
+// ║  - ELearners / IVS LMS                                               ║
+// ║                                                                      ║
+// ║  Deploy ONLY this unified superset rules file from the CenterCare     ║
+// ║  production rules path, normally: centercare/firestore.rules          ║
+// ║                                                                      ║
+// ║  Do NOT deploy standalone elearners/firestore.rules or                ║
+// ║  learningcare/firestore.rules to the shared production project.       ║
+// ╚══════════════════════════════════════════════════════════════════════╝
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     // ═══════════════════════════════════════════════════════════════════════
-    // LEARNINGCARE HELPER FUNCTIONS
+    // COMMON HELPERS
     // ═══════════════════════════════════════════════════════════════════════
 
-    // LearningCare uses scoped read models. Parent/Student claims are set by
-    // trusted backend code; view writes are performed by Cloud Functions/Admin SDK.
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function authHasTokenKey(key) {
+      return isSignedIn() && request.auth.token.keys().hasAny([key]);
+    }
+
+    function hasAnyTokenRole(roles) {
+      return authHasTokenKey('role') && request.auth.token.role in roles;
+    }
+
+    function currentUserDocExists() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    // User-doc role fallback is only safe because /users/{uid} protects role fields.
+    function hasAnyUserDocRole(roles) {
+      return currentUserDocExists()
+        && currentUserDoc().data.keys().hasAny(['role'])
+        && currentUserDoc().data.role in roles;
+    }
+
+    function hasAnyRole(roles) {
+      return hasAnyTokenRole(roles) || hasAnyUserDocRole(roles);
+    }
+
+    function hasRole(role) {
+      return hasAnyRole([role]);
+    }
+
+    function isAdmin() {
+      return hasAnyRole(['admin', 'ADMIN', 'owner', 'OWNER']);
+    }
+
+    function isStaff() {
+      return hasAnyRole(['staff', 'STAFF']);
+    }
+
+    function isStaffOrAdmin() {
+      return hasAnyRole(['owner', 'OWNER', 'admin', 'ADMIN', 'staff', 'STAFF']);
+    }
+
+    function isTeacher() {
+      return hasAnyRole(['teacher', 'TEACHER']);
+    }
+
+    function isStudent() {
+      return hasAnyRole(['student', 'STUDENT']);
+    }
+
+    function isManager() {
+      return hasAnyRole(['manager', 'MANAGER']);
+    }
+
+    function validateEmail(email) {
+      return email is string && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function validatePhone(phone) {
+      return phone is string && phone.matches('^\\+?[0-9\\s\\-\\(\\)]{7,20}$');
+    }
+
+    function isNonEmptyString(value) {
+      return value is string && value.size() > 0;
+    }
+
+    function isOptionalNonEmptyString(value) {
+      return value == null || isNonEmptyString(value);
+    }
+
+    function isTimestamp(value) {
+      return value is timestamp;
+    }
+
+    function isPositiveNumber(value) {
+      return value is number && value > 0;
+    }
+
+    function isValidEnum(value, allowedList) {
+      return value in allowedList;
+    }
+
+    function hasRequiredFields(requiredFields) {
+      return request.resource.data.keys().hasAll(requiredFields);
+    }
+
+    function isImmutable(fieldName) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([fieldName]);
+    }
+
+    function canUpdateEnum(fieldName, allowedList) {
+      return !request.resource.data.keys().hasAny([fieldName])
+        || isValidEnum(request.resource.data[fieldName], allowedList);
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function changedOnly(fields) {
+      return changedKeys().hasOnly(fields);
+    }
+
+    function hasNoChangedFields(fields) {
+      return !changedKeys().hasAny(fields);
+    }
+
+    function hasNoCreatedFields(fields) {
+      return !request.resource.data.keys().hasAny(fields);
+    }
+
+    function optionalStringMax(fieldName, maxSize) {
+      return !request.resource.data.keys().hasAny([fieldName])
+        || request.resource.data[fieldName] == null
+        || (request.resource.data[fieldName] is string
+          && request.resource.data[fieldName].size() <= maxSize);
+    }
+
+    function optionalNonEmptyStringMax(fieldName, maxSize) {
+      return !request.resource.data.keys().hasAny([fieldName])
+        || request.resource.data[fieldName] == null
+        || (request.resource.data[fieldName] is string
+          && request.resource.data[fieldName].size() > 0
+          && request.resource.data[fieldName].size() <= maxSize);
+    }
+
+    function optionalBool(fieldName) {
+      return !request.resource.data.keys().hasAny([fieldName])
+        || request.resource.data[fieldName] is bool;
+    }
+
+    function optionalNumber(fieldName) {
+      return !request.resource.data.keys().hasAny([fieldName])
+        || request.resource.data[fieldName] is number;
+    }
+
+    function optionalTimestamp(fieldName) {
+      return !request.resource.data.keys().hasAny([fieldName])
+        || request.resource.data[fieldName] == null
+        || request.resource.data[fieldName] is timestamp;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SENSITIVE FIELD GUARDS
+    // ═══════════════════════════════════════════════════════════════════════
+
+    function sensitiveRootUserFields() {
+      return [
+        'role',
+        'roles',
+        'permissions',
+        'claims',
+        'customClaims',
+        'max_students',
+        'maxStudents',
+        'isPremium',
+        'premium',
+        'plan',
+        'subscription',
+        'subscriptionStatus',
+        'billingStatus',
+        'learningCareRole',
+        'studentId',
+        'studentIds',
+        'familyId',
+        'familyIds',
+        'teacherVerified',
+        'verified',
+        'verificationStatus',
+        'approvalStatus',
+        'approved',
+        'staff',
+        'admin',
+        'owner',
+        'disabled',
+        'accountStatus',
+        'internalNotes',
+        'supportNotes'
+      ];
+    }
+
+    function sensitiveProfileFields() {
+      return [
+        'role',
+        'roles',
+        'permissions',
+        'claims',
+        'customClaims',
+        'isPremium',
+        'premium',
+        'plan',
+        'subscription',
+        'subscriptionStatus',
+        'billingStatus',
+        'learningCareRole',
+        'staff',
+        'admin',
+        'owner',
+        'verified',
+        'teacherVerified',
+        'verificationStatus',
+        'approvalStatus',
+        'approved',
+        'disabled',
+        'accountStatus',
+        'internalNotes',
+        'supportNotes',
+        'moderationNotes',
+        'trustScore',
+        'riskScore',
+        'xp',
+        'level',
+        'streak',
+        'points',
+        'badges',
+        'rewards'
+      ];
+    }
+
+    function gradingFields() {
+      return [
+        'score',
+        'grade',
+        'points',
+        'totalPoints',
+        'feedback',
+        'teacherFeedback',
+        'teacherNote',
+        'teacherNotes',
+        'review',
+        'reviewedBy',
+        'reviewedAt',
+        'gradedBy',
+        'gradedAt',
+        'isCorrect',
+        'correct',
+        'status'
+      ];
+    }
+
+    function safePublicProfileShape(uid) {
+      return (!request.resource.data.keys().hasAny(['uid']) || request.resource.data.uid == uid)
+        && optionalNonEmptyStringMax('displayName', 100)
+        && optionalNonEmptyStringMax('name', 100)
+        && optionalNonEmptyStringMax('userName', 100)
+        && optionalStringMax('bio', 500)
+        && optionalStringMax('avatarUrl', 1000)
+        && optionalStringMax('photoURL', 1000)
+        && optionalStringMax('phoneNumber', 30)
+        && optionalBool('publicProfile');
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // LEARNINGCARE HELPERS
+    // ═══════════════════════════════════════════════════════════════════════
+
     function hasLearningCareRole(role) {
-      return request.auth != null
-        && (request.auth.token.learningCareRole == role || request.auth.token.role == role);
-    }
-
-    function isLearningCareParent() {
-      return hasLearningCareRole('PARENT');
-    }
-
-    function isLearningCareStudent() {
-      return hasLearningCareRole('STUDENT');
-    }
-
-    function isLearningCarePrivileged() {
-      return request.auth != null
+      return isSignedIn()
         && (
-          request.auth.token.learningCareRole in ['OWNER', 'ADMIN', 'STAFF']
-          || request.auth.token.role in ['owner', 'admin', 'staff']
+          (request.auth.token.keys().hasAny(['learningCareRole'])
+            && request.auth.token.learningCareRole == role)
+          || (request.auth.token.keys().hasAny(['role'])
+            && request.auth.token.role == role)
         );
     }
 
-    function hasTokenStudentId(studentId) {
-      return request.auth != null
+    function hasAnyLearningCareRole(roles) {
+      return isSignedIn()
         && (
-          request.auth.token.studentId == studentId
+          (request.auth.token.keys().hasAny(['learningCareRole'])
+            && request.auth.token.learningCareRole in roles)
+          || (request.auth.token.keys().hasAny(['role'])
+            && request.auth.token.role in roles)
+        );
+    }
+
+    function isLearningCareParent() {
+      return hasAnyLearningCareRole(['PARENT', 'parent']);
+    }
+
+    function isLearningCareStudent() {
+      return hasAnyLearningCareRole(['STUDENT', 'student']);
+    }
+
+    function isLearningCarePrivileged() {
+      return hasAnyLearningCareRole(['OWNER', 'ADMIN', 'STAFF', 'owner', 'admin', 'staff']);
+    }
+
+    function hasTokenStudentId(studentId) {
+      return isSignedIn()
+        && (
+          (request.auth.token.keys().hasAny(['studentId'])
+            && request.auth.token.studentId == studentId)
           || (
             request.auth.token.keys().hasAny(['studentIds'])
             && request.auth.token.studentIds is list
@@ -118,14 +404,663 @@ service cloud.firestore {
         );
     }
 
-    function isNonEmptyString(value) {
-      return value is string && value.size() > 0;
+    // ═══════════════════════════════════════════════════════════════════════
+    // CENTERCARE DATA INTEGRITY HELPERS
+    // ═══════════════════════════════════════════════════════════════════════
+
+    function refExists(uid, collection, docId) {
+      return exists(/databases/$(database)/documents/users/$(uid)/$(collection)/$(docId));
+    }
+
+    function studentExists(uid, id) { return refExists(uid, 'students', id); }
+    function teacherExists(uid, id) { return refExists(uid, 'teachers', id); }
+    function classExists(uid, id) { return refExists(uid, 'classes', id); }
+    function sessionExists(uid, id) { return refExists(uid, 'sessions', id); }
+    function roomExists(uid, id) { return refExists(uid, 'rooms', id); }
+    function curriculumExists(uid, id) { return refExists(uid, 'curriculums', id); }
+    function enrollmentExists(uid, id) { return refExists(uid, 'enrollments', id); }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ELEARNERS COURSE ROOM HELPERS
+    // ═══════════════════════════════════════════════════════════════════════
+
+    function courseRoomExists(roomId) {
+      return exists(/databases/$(database)/documents/courseRooms/$(roomId));
+    }
+
+    function courseRoom(roomId) {
+      return get(/databases/$(database)/documents/courseRooms/$(roomId));
+    }
+
+    function isCourseRoomTeacher(roomId) {
+      return isSignedIn()
+        && courseRoomExists(roomId)
+        && courseRoom(roomId).data.teacherId == request.auth.uid;
+    }
+
+    function isCourseRoomStudent(roomId) {
+      return isSignedIn()
+        && courseRoomExists(roomId)
+        && courseRoom(roomId).data.keys().hasAny(['students'])
+        && courseRoom(roomId).data.students is list
+        && request.auth.uid in courseRoom(roomId).data.students;
+    }
+
+    function canReadCourseRoomFromResource() {
+      return isSignedIn()
+        && (
+          resource.data.teacherId == request.auth.uid
+          || (resource.data.keys().hasAny(['students'])
+            && resource.data.students is list
+            && request.auth.uid in resource.data.students)
+          || isStaffOrAdmin()
+        );
+    }
+
+    function validCourseRoomCreate() {
+      return request.resource.data.keys().hasAll(['teacherId'])
+        && request.resource.data.teacherId == request.auth.uid
+        && (!request.resource.data.keys().hasAny(['students'])
+          || request.resource.data.students is list)
+        && optionalNonEmptyStringMax('title', 160)
+        && optionalNonEmptyStringMax('name', 160)
+        && optionalStringMax('description', 2000);
+    }
+
+    function validCourseRoomUpdate() {
+      return isImmutable('teacherId')
+        && (!request.resource.data.keys().hasAny(['students'])
+          || request.resource.data.students is list)
+        && optionalNonEmptyStringMax('title', 160)
+        && optionalNonEmptyStringMax('name', 160)
+        && optionalStringMax('description', 2000);
+    }
+
+    function validQuizWrite(roomId) {
+      return (!request.resource.data.keys().hasAny(['roomId'])
+          || request.resource.data.roomId == roomId)
+        && optionalNonEmptyStringMax('title', 160)
+        && optionalStringMax('description', 2000)
+        && (!request.resource.data.keys().hasAny(['questions'])
+          || request.resource.data.questions is list);
+    }
+
+    function validSubmissionCreate() {
+      return request.resource.data.keys().hasAll(['studentId'])
+        && request.resource.data.studentId == request.auth.uid
+        && !request.resource.data.keys().hasAny(gradingFields())
+        && optionalTimestamp('createdAt')
+        && optionalTimestamp('submittedAt');
+    }
+
+    function validStudentSubmissionUpdate() {
+      return isImmutable('studentId')
+        && isImmutable('createdAt')
+        && hasNoChangedFields(gradingFields())
+        && optionalTimestamp('submittedAt');
+    }
+
+    function validTeacherSubmissionUpdate() {
+      return isImmutable('studentId')
+        && isImmutable('createdAt')
+        && optionalTimestamp('reviewedAt')
+        && optionalTimestamp('gradedAt');
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // USERS ROOT + CENTERCARE + ELEARNERS USER SUBCOLLECTIONS
+    // ═══════════════════════════════════════════════════════════════════════
+
+    match /users/{uid} {
+      // Owner reads own profile. Staff/admin may support accounts. Authenticated
+      // users may read a deliberately public profile document, but sensitive
+      // fields must still be protected from owner writes.
+      allow read: if isOwner(uid)
+        || isStaffOrAdmin()
+        || (isSignedIn()
+          && resource.data.keys().hasAny(['publicProfile'])
+          && resource.data.publicProfile == true);
+
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && hasNoCreatedFields(sensitiveRootUserFields())
+        && (!request.resource.data.keys().hasAny(['email'])
+          || request.resource.data.email == null
+          || validateEmail(request.resource.data.email))
+        && (!request.resource.data.keys().hasAny(['phoneNumber'])
+          || request.resource.data.phoneNumber == null
+          || validatePhone(request.resource.data.phoneNumber))
+        && safePublicProfileShape(uid);
+
+      allow update: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && hasNoChangedFields(sensitiveRootUserFields())
+        && (!request.resource.data.keys().hasAny(['email'])
+          || request.resource.data.email == null
+          || validateEmail(request.resource.data.email))
+        && (!request.resource.data.keys().hasAny(['phoneNumber'])
+          || request.resource.data.phoneNumber == null
+          || validatePhone(request.resource.data.phoneNumber))
+        && safePublicProfileShape(uid);
+
+      // Keep destructive user deletion out of the browser. Use Admin SDK.
+      allow delete: if false;
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: STUDENTS
+      // ───────────────────────────────────────────────────────────────────
+      match /students/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['id', 'name', 'status', 'created_at'])
+          && isNonEmptyString(request.resource.data.name)
+          && isValidEnum(request.resource.data.status, ['active', 'inactive', 'paused'])
+          && isTimestamp(request.resource.data.created_at);
+
+        allow update: if isOwner(uid)
+          && isImmutable('id')
+          && isImmutable('created_at')
+          && canUpdateEnum('status', ['active', 'inactive', 'paused']);
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: TEACHERS / STAFF
+      // ───────────────────────────────────────────────────────────────────
+      match /teachers/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['id', 'name', 'status'])
+          && isNonEmptyString(request.resource.data.name)
+          && isValidEnum(request.resource.data.status, ['active', 'inactive']);
+
+        allow update: if isOwner(uid)
+          && isImmutable('id')
+          && canUpdateEnum('status', ['active', 'inactive']);
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: CLASSES
+      // ───────────────────────────────────────────────────────────────────
+      match /classes/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['id', 'name', 'status', 'max_students', 'start_date'])
+          && isNonEmptyString(request.resource.data.name)
+          && isValidEnum(request.resource.data.status, [
+            'scheduled', 'open', 'full', 'completed', 'cancelled'
+          ])
+          && request.resource.data.max_students is int
+          && request.resource.data.max_students > 0
+          && isTimestamp(request.resource.data.start_date)
+          && (!request.resource.data.keys().hasAny(['curriculum_id'])
+            || request.resource.data.curriculum_id == null
+            || curriculumExists(uid, request.resource.data.curriculum_id))
+          && (!request.resource.data.keys().hasAny(['room_id'])
+            || request.resource.data.room_id == null
+            || roomExists(uid, request.resource.data.room_id))
+          && (!request.resource.data.keys().hasAny(['category_id'])
+            || request.resource.data.category_id == null
+            || refExists(uid, 'class_categories', request.resource.data.category_id))
+          && (!request.resource.data.keys().hasAny(['end_date'])
+            || request.resource.data.end_date == null
+            || (isTimestamp(request.resource.data.end_date)
+              && request.resource.data.start_date < request.resource.data.end_date));
+
+        allow update: if isOwner(uid)
+          && isImmutable('id')
+          && canUpdateEnum('status', ['scheduled', 'open', 'full', 'completed', 'cancelled'])
+          && (!request.resource.data.keys().hasAny(['max_students'])
+            || (request.resource.data.max_students is int
+              && request.resource.data.max_students > 0))
+          && (!request.resource.data.keys().hasAny(['curriculum_id'])
+            || request.resource.data.curriculum_id == null
+            || curriculumExists(uid, request.resource.data.curriculum_id))
+          && (!request.resource.data.keys().hasAny(['room_id'])
+            || request.resource.data.room_id == null
+            || roomExists(uid, request.resource.data.room_id))
+          && (!request.resource.data.keys().hasAny(['category_id'])
+            || request.resource.data.category_id == null
+            || refExists(uid, 'class_categories', request.resource.data.category_id))
+          && (!request.resource.data.keys().hasAny(['name'])
+            || isNonEmptyString(request.resource.data.name))
+          && (!request.resource.data.keys().hasAny(['start_date'])
+            || isTimestamp(request.resource.data.start_date))
+          && (!request.resource.data.keys().hasAny(['end_date'])
+            || request.resource.data.end_date == null
+            || (isTimestamp(request.resource.data.end_date)
+              && request.resource.data.start_date < request.resource.data.end_date));
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: SESSIONS
+      // ───────────────────────────────────────────────────────────────────
+      match /sessions/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['id', 'class_id', 'start_time', 'end_time'])
+          && isNonEmptyString(request.resource.data.class_id)
+          && request.resource.data.start_time < request.resource.data.end_time
+          && classExists(uid, request.resource.data.class_id);
+
+        allow update: if isOwner(uid)
+          && isImmutable('id')
+          && isImmutable('class_id')
+          && (!request.resource.data.keys().hasAny(['start_time'])
+            || !request.resource.data.keys().hasAny(['end_time'])
+            || request.resource.data.start_time < request.resource.data.end_time);
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: ATTENDANCE
+      // ───────────────────────────────────────────────────────────────────
+      match /attendance/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create, update: if isOwner(uid)
+          && hasRequiredFields(['id', 'session_id', 'student_id', 'class_id', 'status'])
+          && isValidEnum(request.resource.data.status, [
+            'present', 'absent', 'late', 'excused', 'cancelled', 'frozen'
+          ])
+          && studentExists(uid, request.resource.data.student_id)
+          && sessionExists(uid, request.resource.data.session_id)
+          && classExists(uid, request.resource.data.class_id);
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: TUITION
+      // ───────────────────────────────────────────────────────────────────
+      match /tuition/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['student_id', 'status'])
+          && isValidEnum(request.resource.data.status, ['paid', 'unpaid', 'partial', 'overdue'])
+          && (!request.resource.data.keys().hasAny(['payment_method'])
+            || isValidEnum(request.resource.data.payment_method, ['cash', 'transfer', 'card', 'manual']))
+          && studentExists(uid, request.resource.data.student_id);
+
+        allow update: if isOwner(uid)
+          && isImmutable('id')
+          && isImmutable('student_id')
+          && canUpdateEnum('status', ['paid', 'unpaid', 'partial', 'overdue'])
+          && canUpdateEnum('payment_method', ['cash', 'transfer', 'card', 'manual']);
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: FINANCE
+      // ───────────────────────────────────────────────────────────────────
+      match /finance/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['type', 'amount', 'category'])
+          && isValidEnum(request.resource.data.type, ['income', 'expense'])
+          && isPositiveNumber(request.resource.data.amount)
+          && isNonEmptyString(request.resource.data.category)
+          && (!request.resource.data.keys().hasAny(['ref_type'])
+            || isValidEnum(request.resource.data.ref_type, [
+              'tuition', 'invoice', 'payroll', 'payroll_bulk', 'manual'
+            ]))
+          && (!request.resource.data.keys().hasAny(['payment_method'])
+            || isValidEnum(request.resource.data.payment_method, [
+              'cash', 'transfer', 'card', 'check', 'manual'
+            ]));
+
+        allow update: if isOwner(uid)
+          && isImmutable('id')
+          && isImmutable('type')
+          && isImmutable('ref_type')
+          && isImmutable('ref_id');
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: ENROLLMENTS
+      // ───────────────────────────────────────────────────────────────────
+      match /enrollments/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['student_id', 'class_id', 'status'])
+          && isValidEnum(request.resource.data.status, [
+            'active', 'completed', 'dropped', 'transferred', 'suspended'
+          ])
+          && studentExists(uid, request.resource.data.student_id)
+          && classExists(uid, request.resource.data.class_id);
+
+        allow update: if isOwner(uid)
+          && isImmutable('student_id')
+          && isImmutable('class_id')
+          && canUpdateEnum('status', [
+            'active', 'completed', 'dropped', 'transferred', 'suspended'
+          ]);
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: MEMBERS
+      // ───────────────────────────────────────────────────────────────────
+      match /members/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['username', 'role_id', 'group'])
+          && isNonEmptyString(request.resource.data.username)
+          && isValidEnum(request.resource.data.group, [
+            'quan_tri', 'lop_hoc', 'tuyen_sinh'
+          ]);
+
+        allow update: if isOwner(uid)
+          && isImmutable('username');
+
+        allow delete: if isOwner(uid);
+      }
+
+      match /member_sessions/{docId} {
+        allow read, write: if false;
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: ROLES
+      // ───────────────────────────────────────────────────────────────────
+      match /roles/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: VISITORS
+      // ───────────────────────────────────────────────────────────────────
+      match /visitors/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['name', 'status'])
+          && isNonEmptyString(request.resource.data.name)
+          && isValidEnum(request.resource.data.status, [
+            'new', 'contacted', 'consulting', 'enrolled', 'lost'
+          ]);
+
+        allow update: if isOwner(uid)
+          && canUpdateEnum('status', [
+            'new', 'contacted', 'consulting', 'enrolled', 'lost'
+          ]);
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: LEADS
+      // ───────────────────────────────────────────────────────────────────
+      match /leads/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['id', 'name', 'status'])
+          && isNonEmptyString(request.resource.data.name)
+          && isValidEnum(request.resource.data.status, [
+            'new', 'contacted', 'follow_up', 'test_scheduled',
+            'converted', 'closed_won', 'closed_lost'
+          ]);
+
+        allow update: if isOwner(uid)
+          && isImmutable('id')
+          && canUpdateEnum('status', [
+            'new', 'contacted', 'follow_up', 'test_scheduled',
+            'converted', 'closed_won', 'closed_lost'
+          ]);
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: CAMPUSES
+      // ───────────────────────────────────────────────────────────────────
+      match /campuses/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['id', 'name'])
+          && isNonEmptyString(request.resource.data.name);
+
+        allow update: if isOwner(uid)
+          && isImmutable('id');
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: ROOMS
+      // ───────────────────────────────────────────────────────────────────
+      match /rooms/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['id', 'name', 'status'])
+          && isNonEmptyString(request.resource.data.name)
+          && isValidEnum(request.resource.data.status, [
+            'active', 'inactive', 'maintenance'
+          ]);
+
+        allow update: if isOwner(uid)
+          && isImmutable('id')
+          && canUpdateEnum('status', ['active', 'inactive', 'maintenance']);
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: PAYROLL RECORDS
+      // ───────────────────────────────────────────────────────────────────
+      match /payroll_records/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['teacher_id', 'month_year'])
+          && isNonEmptyString(request.resource.data.teacher_id)
+          && isNonEmptyString(request.resource.data.month_year)
+          && canUpdateEnum('paid_status', ['unpaid', 'paid'])
+          && canUpdateEnum('approval_status', ['pending', 'approved', 'rejected'])
+          && teacherExists(uid, request.resource.data.teacher_id);
+
+        allow update: if isOwner(uid)
+          && isImmutable('teacher_id')
+          && isImmutable('month_year')
+          && canUpdateEnum('paid_status', ['unpaid', 'paid'])
+          && canUpdateEnum('approval_status', ['pending', 'approved', 'rejected']);
+
+        allow delete: if isOwner(uid);
+      }
+
+      match /payroll_adjustments/{docId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /payroll_periods/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['id', 'start_date', 'end_date', 'cutoff_date', 'payday'])
+          && isNonEmptyString(request.resource.data.id)
+          && isNonEmptyString(request.resource.data.start_date)
+          && isNonEmptyString(request.resource.data.end_date)
+          && isNonEmptyString(request.resource.data.cutoff_date)
+          && isNonEmptyString(request.resource.data.payday);
+
+        allow update: if isOwner(uid)
+          && isImmutable('id');
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: AUDIT LOGS
+      // ───────────────────────────────────────────────────────────────────
+      match /audit_logs/{logId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['action', 'created_at', 'user_id', 'collection', 'doc_id']);
+
+        allow update, delete: if false;
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: CURRICULUMS
+      // ───────────────────────────────────────────────────────────────────
+      match /curriculums/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['id', 'name'])
+          && isNonEmptyString(request.resource.data.name);
+
+        allow update: if isOwner(uid)
+          && isImmutable('id');
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: CLASS CATEGORIES
+      // ───────────────────────────────────────────────────────────────────
+      match /class_categories/{docId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['id', 'name', 'color', 'class_ids', 'created_at'])
+          && isNonEmptyString(request.resource.data.name)
+          && isNonEmptyString(request.resource.data.color)
+          && request.resource.data.class_ids is list;
+
+        allow update: if isOwner(uid)
+          && isImmutable('id')
+          && isImmutable('created_at')
+          && (!request.resource.data.keys().hasAny(['name'])
+            || isNonEmptyString(request.resource.data.name))
+          && (!request.resource.data.keys().hasAny(['color'])
+            || isNonEmptyString(request.resource.data.color))
+          && (!request.resource.data.keys().hasAny(['class_ids'])
+            || request.resource.data.class_ids is list);
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: STUDENT PROGRESS
+      // ───────────────────────────────────────────────────────────────────
+      match /student_progress/{docId} {
+        function getEnrollment(enrollmentId) {
+          return get(/databases/$(database)/documents/users/$(uid)/enrollments/$(enrollmentId));
+        }
+
+        function isValidEnrollmentForProgress(enrollmentId, studentId, classId) {
+          return exists(/databases/$(database)/documents/users/$(uid)/enrollments/$(enrollmentId))
+            && getEnrollment(enrollmentId).data.status in ['active', 'completed']
+            && getEnrollment(enrollmentId).data.student_id == studentId
+            && getEnrollment(enrollmentId).data.class_id == classId;
+        }
+
+        allow read: if isOwner(uid)
+          && resource.data.keys().hasAll(['enrollment_id'])
+          && enrollmentExists(uid, resource.data.enrollment_id);
+
+        allow create: if isOwner(uid)
+          && hasRequiredFields(['enrollment_id', 'student_id', 'class_id', 'subject'])
+          && isValidEnrollmentForProgress(
+            request.resource.data.enrollment_id,
+            request.resource.data.student_id,
+            request.resource.data.class_id
+          );
+
+        allow update: if isOwner(uid)
+          && isImmutable('enrollment_id')
+          && isImmutable('student_id')
+          && isImmutable('class_id');
+
+        allow delete: if isOwner(uid);
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: SUBSCRIPTION
+      // ───────────────────────────────────────────────────────────────────
+      match /subscription/{docId} {
+        allow read: if isOwner(uid) || isStaffOrAdmin();
+        allow create, update, delete: if isStaffOrAdmin();
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // CENTERCARE: CONFIG
+      // ───────────────────────────────────────────────────────────────────
+      match /config/{configId} {
+        allow read: if isOwner(uid);
+
+        allow create, update: if isOwner(uid)
+          && isNonEmptyString(configId);
+
+        allow delete: if false;
+      }
+
+      // ───────────────────────────────────────────────────────────────────
+      // ELEARNERS / IVS LMS: USER PRIVATE LEARNING DATA
+      // ───────────────────────────────────────────────────────────────────
+      match /learning/{document=**} {
+        allow read, write: if isOwner(uid) || isStaffOrAdmin();
+      }
+
+      match /achievements/{document=**} {
+        allow read, write: if isOwner(uid) || isStaffOrAdmin();
+      }
+
+      match /settings/{document=**} {
+        allow read, write: if isOwner(uid) || isStaffOrAdmin();
+      }
+
+      match /schedule/{document=**} {
+        allow read, write: if isOwner(uid) || isStaffOrAdmin();
+      }
+
+      match /bookmarks/{document=**} {
+        allow read, write: if isOwner(uid) || isStaffOrAdmin();
+      }
+
+      match /submissions/{document=**} {
+        allow read, write: if isOwner(uid) || isStaffOrAdmin();
+      }
+
+      match /progress/{document=**} {
+        allow read, write: if isOwner(uid) || isStaffOrAdmin();
+      }
+
+      match /community/{document=**} {
+        allow read, write: if isOwner(uid) || isStaffOrAdmin();
+      }
+
+      match /xpHistory/{document=**} {
+        allow read, write: if isOwner(uid) || isStaffOrAdmin();
+      }
     }
 
     // ═══════════════════════════════════════════════════════════════════════
     // LEARNINGCARE SCOPED READ MODELS
-    // These root collections are safe projections for learningcare.web.app.
-    // LearningCare must not read admin source collections directly.
+    // Server-written projections. Parent/student clients read only scoped docs.
     // ═══════════════════════════════════════════════════════════════════════
 
     match /families/{familyId} {
@@ -134,15 +1069,15 @@ service cloud.firestore {
     }
 
     match /parentStudentLinks/{linkId} {
-      // OWNER/ADMIN/STAFF need read access so CenterCare can show the
-      // "Phụ huynh đã liên kết" list in the student detail modal.
-      allow read: if isLearningCarePrivileged() || (
-        isLearningCareParent()
-        && resource.data.parentUserId == request.auth.uid
-      ) || (
-        isLearningCareStudent()
-        && hasTokenStudentId(resource.data.studentId)
-      );
+      allow read: if isLearningCarePrivileged()
+        || (
+          isLearningCareParent()
+          && resource.data.parentUserId == request.auth.uid
+        )
+        || (
+          isLearningCareStudent()
+          && hasTokenStudentId(resource.data.studentId)
+        );
       allow write: if false;
     }
 
@@ -173,7 +1108,8 @@ service cloud.firestore {
     }
 
     match /familyStudentViews/{familyId}/students/{studentId} {
-      allow read: if canReadLearningCareFamily(familyId)
+      allow read: if isLearningCarePrivileged()
+        || canReadLearningCareFamily(familyId)
         || hasActiveParentStudentLinkForFamily(
           familyId,
           studentId,
@@ -183,8 +1119,8 @@ service cloud.firestore {
     }
 
     match /studentSelfViews/{studentUserId} {
-      allow read: if isLearningCareStudent()
-        && request.auth.uid == studentUserId;
+      allow read: if isLearningCarePrivileged()
+        || (isLearningCareStudent() && request.auth.uid == studentUserId);
       allow write: if false;
     }
 
@@ -229,13 +1165,44 @@ service cloud.firestore {
     }
 
     match /familyNotifications/{userId}/items/{notificationId} {
-      allow read: if request.auth != null
+      allow read: if isSignedIn()
         && request.auth.uid == userId
         && (isLearningCareParent() || isLearningCareStudent());
       allow write: if false;
     }
 
-    // LEARNINGCARE STUDENT GOALS
+    match /learningCareAuditLogs/{logId} {
+      allow read: if isLearningCarePrivileged();
+      allow write: if false;
+    }
+
+    match /learningCareAccessLogs/{logId} {
+      allow read: if isLearningCarePrivileged();
+      allow write: if false;
+    }
+
+    match /learningCareAccountRequests/{requestId} {
+      allow read: if isLearningCarePrivileged()
+        || (isSignedIn() && resource.data.requesterUid == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'requesterUid', 'requesterEmail', 'studentCode',
+          'relationship', 'phoneLast4', 'status', 'createdAt'
+        ])
+        && request.resource.data.requesterUid == request.auth.uid
+        && isNonEmptyString(request.resource.data.studentCode)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isLearningCarePrivileged()
+        && isImmutable('requesterUid')
+        && isImmutable('studentCode')
+        && request.resource.data.status in ['approved', 'rejected'];
+
+      allow delete: if isLearningCarePrivileged();
+    }
+
     match /studentGoals/{studentId}/items/{goalId} {
       allow read: if canReadLearningCareStudentInTenant(
         studentId,
@@ -244,7 +1211,6 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // LEARNINGCARE STUDENT BADGES
     match /studentBadges/{studentId}/items/{badgeId} {
       allow read: if canReadLearningCareStudentInTenant(
         studentId,
@@ -253,7 +1219,6 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // LEARNINGCARE STUDENT REWARD POINTS
     match /studentRewardPoints/{studentId} {
       allow read: if canReadLearningCareStudentInTenant(
         studentId,
@@ -262,11 +1227,279 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ─────────────────────────────────────────────────────────────────────
+    // LEARNINGCARE CMS
+    // ─────────────────────────────────────────────────────────────────────
+
+    match /learningCareCms/{docId} {
+      allow read: if isLearningCarePrivileged() || isSignedIn();
+      allow write: if isLearningCarePrivileged()
+        && docId in ['dashboard', 'settings'];
+    }
+
+    match /learningCareCmsBanners/{bannerId} {
+      allow read: if isLearningCarePrivileged() || isSignedIn();
+      allow write: if isLearningCarePrivileged();
+    }
+
+    match /learningCareCmsAnnouncements/{announcementId} {
+      allow read: if isLearningCarePrivileged() || isSignedIn();
+      allow write: if isLearningCarePrivileged();
+    }
+
+    match /learningCareCmsVouchers/{voucherId} {
+      allow read: if isLearningCarePrivileged() || isSignedIn();
+      allow write: if isLearningCarePrivileged();
+    }
+
+    match /learningCareCmsAchievements/{achievementId} {
+      allow read: if isLearningCarePrivileged() || isSignedIn();
+      allow write: if isLearningCarePrivileged();
+    }
+
+    match /learningCareCmsAuditLogs/{logId} {
+      allow read: if isLearningCarePrivileged();
+      allow write: if false;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ELEARNERS / IVS LMS: COURSE ROOMS, QUIZZES, SUBMISSIONS
+    // ═══════════════════════════════════════════════════════════════════════
+
+    match /courseRooms/{roomId} {
+      allow read: if canReadCourseRoomFromResource();
+
+      allow create: if isSignedIn()
+        && (isTeacher() || isStaffOrAdmin())
+        && validCourseRoomCreate();
+
+      allow update: if isSignedIn()
+        && (resource.data.teacherId == request.auth.uid || isStaffOrAdmin())
+        && validCourseRoomUpdate();
+
+      allow delete: if isSignedIn()
+        && (resource.data.teacherId == request.auth.uid || isStaffOrAdmin());
+
+      match /quizzes/{quizId} {
+        allow read: if isCourseRoomTeacher(roomId)
+          || isCourseRoomStudent(roomId)
+          || isStaffOrAdmin();
+
+        allow create: if (isCourseRoomTeacher(roomId) || isStaffOrAdmin())
+          && validQuizWrite(roomId);
+
+        allow update: if (isCourseRoomTeacher(roomId) || isStaffOrAdmin())
+          && validQuizWrite(roomId);
+
+        allow delete: if isCourseRoomTeacher(roomId) || isStaffOrAdmin();
+
+        match /submissions/{submissionId} {
+          allow read: if isSignedIn()
+            && (
+              resource.data.studentId == request.auth.uid
+              || isCourseRoomTeacher(roomId)
+              || isStaffOrAdmin()
+            );
+
+          allow create: if isCourseRoomStudent(roomId)
+            && validSubmissionCreate();
+
+          // Student may edit answer payload only. Grading fields are teacher/server-owned.
+          allow update: if isSignedIn()
+            && resource.data.studentId == request.auth.uid
+            && validStudentSubmissionUpdate();
+
+          // Teacher/staff/admin may grade/review but cannot reassign ownership.
+          allow update: if (isCourseRoomTeacher(roomId) || isStaffOrAdmin())
+            && validTeacherSubmissionUpdate();
+
+          allow delete: if isCourseRoomTeacher(roomId) || isStaffOrAdmin();
+        }
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ELEARNERS / IVS LMS: USER PROFILES
+    // ═══════════════════════════════════════════════════════════════════════
+
+    match /studentProfiles/{uid} {
+      allow read: if isOwner(uid) || isStaffOrAdmin();
+
+      allow create: if (isOwner(uid) || isStaffOrAdmin())
+        && (!isOwner(uid) || hasNoCreatedFields(sensitiveProfileFields()))
+        && safePublicProfileShape(uid);
+
+      allow update: if (isOwner(uid) || isStaffOrAdmin())
+        && (!isOwner(uid) || hasNoChangedFields(sensitiveProfileFields()))
+        && safePublicProfileShape(uid);
+
+      allow delete: if isStaffOrAdmin();
+    }
+
+    match /teacherProfiles/{uid} {
+      allow read: if isOwner(uid) || isStaffOrAdmin();
+
+      allow create: if (isOwner(uid) || isStaffOrAdmin())
+        && (!isOwner(uid) || hasNoCreatedFields(sensitiveProfileFields()))
+        && safePublicProfileShape(uid);
+
+      allow update: if (isOwner(uid) || isStaffOrAdmin())
+        && (!isOwner(uid) || hasNoChangedFields(sensitiveProfileFields()))
+        && safePublicProfileShape(uid);
+
+      allow delete: if isStaffOrAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ELEARNERS / IVS LMS: SHARED CONTENT / CATALOG
+    // Authenticated users can read shared learning content. Staff/admin write.
+    // Do not store secrets in readable /config documents.
+    // ═══════════════════════════════════════════════════════════════════════
+
+    match /curriculum/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if isStaffOrAdmin();
+    }
+
+    match /lessons/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if isStaffOrAdmin();
+    }
+
+    match /achievementsCatalog/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if isStaffOrAdmin();
+    }
+
+    match /config/{document=**} {
+      allow read: if isSignedIn();
+      allow write: if isStaffOrAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ELEARNERS / IVS LMS: ANALYTICS + NOTIFICATIONS
+    // ═══════════════════════════════════════════════════════════════════════
+
+    match /analytics/{uid} {
+      allow read: if isOwner(uid) || isStaffOrAdmin();
+
+      allow create, update: if isOwner(uid)
+        && (!request.resource.data.keys().hasAny(['uid'])
+          || request.resource.data.uid == uid)
+        && optionalTimestamp('updatedAt')
+        && optionalTimestamp('createdAt');
+
+      allow delete: if isStaffOrAdmin();
+    }
+
+    match /notifications/{uid} {
+      allow read: if isOwner(uid) || isStaffOrAdmin();
+
+      allow create: if (isOwner(uid) || isStaffOrAdmin() || isManager())
+        && (!request.resource.data.keys().hasAny(['uid'])
+          || request.resource.data.uid == uid)
+        && optionalStringMax('title', 160)
+        && optionalStringMax('message', 2000)
+        && optionalBool('read')
+        && optionalTimestamp('createdAt')
+        && optionalTimestamp('updatedAt');
+
+      allow update: if isStaffOrAdmin()
+        || (
+          isOwner(uid)
+          && changedKeys().hasOnly(['read', 'readAt', 'archived', 'updatedAt'])
+          && optionalBool('read')
+          && optionalBool('archived')
+          && optionalTimestamp('readAt')
+          && optionalTimestamp('updatedAt')
+        );
+
+      allow delete: if isOwner(uid) || isStaffOrAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ELEARNERS / IVS LMS: COMMUNITY FEED
+    // Public read is intentional for guest feed fallback. Writes require auth.
+    // Counter increments remain rules-limited to +1; robust anti-abuse should
+    // move to per-user like docs or Cloud Functions.
+    // ═══════════════════════════════════════════════════════════════════════
+
+    match /community_posts/{postId} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'title',
+          'content',
+          'userName',
+          'userId',
+          'createdAt',
+          'likes',
+          'shareCount',
+          'commentCount'
+        ])
+        && request.resource.data.content is string
+        && request.resource.data.content.size() > 0
+        && request.resource.data.content.size() <= 500
+        && (!request.resource.data.keys().hasAny(['title'])
+          || (request.resource.data.title is string
+            && request.resource.data.title.size() <= 120))
+        && request.resource.data.userId == request.auth.uid
+        && (!request.resource.data.keys().hasAny(['userName'])
+          || (request.resource.data.userName is string
+            && request.resource.data.userName.size() > 0
+            && request.resource.data.userName.size() <= 100))
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.likes == 0
+        && request.resource.data.shareCount == 0
+        && request.resource.data.commentCount == 0;
+
+      allow update: if isSignedIn()
+        && changedOnly(['likes'])
+        && request.resource.data.likes == resource.data.likes + 1;
+
+      allow update: if isSignedIn()
+        && changedOnly(['shareCount'])
+        && request.resource.data.shareCount == resource.data.shareCount + 1;
+
+      allow update: if isSignedIn()
+        && changedOnly(['commentCount'])
+        && request.resource.data.commentCount == resource.data.commentCount + 1;
+
+      allow delete: if isStaffOrAdmin();
+
+      match /comments/{commentId} {
+        allow read: if true;
+
+        allow create: if isSignedIn()
+          && exists(/databases/$(database)/documents/community_posts/$(postId))
+          && request.resource.data.keys().hasOnly([
+            'content',
+            'userName',
+            'userId',
+            'createdAt'
+          ])
+          && request.resource.data.content is string
+          && request.resource.data.content.size() > 0
+          && request.resource.data.content.size() <= 500
+          && request.resource.data.userId == request.auth.uid
+          && (!request.resource.data.keys().hasAny(['userName'])
+            || (request.resource.data.userName is string
+              && request.resource.data.userName.size() > 0
+              && request.resource.data.userName.size() <= 100))
+          && request.resource.data.createdAt == request.time;
+
+        allow update, delete: if isStaffOrAdmin();
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
     // LEARNINGCARE NOTIFICATION CORE
-    // notificationEvents: created by Cloud Functions, read by users for audit
-    // (camelCase — matches active functions .js & client notificationService.ts)
+    // Server-written via Cloud Functions/Admin SDK unless user preference docs.
+    // ═══════════════════════════════════════════════════════════════════════
+
     match /notificationEvents/{eventId} {
-      allow read: if request.auth != null
+      allow read: if isSignedIn()
         && (
           resource.data.userId == request.auth.uid
           || canReadLearningCareStudentInTenant(
@@ -274,21 +1507,20 @@ service cloud.firestore {
             resource.data.keys().hasAny(['sourceTenantId']) ? resource.data.sourceTenantId : null
           )
         );
-      allow write: if false; // Only Cloud Functions/Admin SDK
+      allow write: if false;
     }
 
-    // notificationDeliveries: created by Cloud Functions, read by users for delivery status (camelCase)
     match /notificationDeliveries/{deliveryId} {
-      allow read: if request.auth != null
+      allow read: if isSignedIn()
         && resource.data.userId == request.auth.uid;
-      allow write: if false; // Only Cloud Functions/Admin SDK
+      allow write: if false;
     }
 
-    // notificationPreferences: users can read/update their own preferences
     match /notificationPreferences/{userId} {
-      allow read: if request.auth != null
+      allow read: if isSignedIn()
         && request.auth.uid == userId;
-      allow create, update: if request.auth != null
+
+      allow create, update: if isSignedIn()
         && request.auth.uid == userId
         && request.resource.data.keys().hasOnly([
           'userId',
@@ -296,17 +1528,27 @@ service cloud.firestore {
           'eventTypes',
           'updatedAt'
         ])
+        && request.resource.data.userId == userId
         && request.resource.data.channels.keys().hasOnly(['inApp', 'zalo'])
         && request.resource.data.channels.inApp is bool
-        && request.resource.data.channels.zalo is bool;
+        && request.resource.data.channels.zalo is bool
+        && optionalTimestamp('updatedAt');
+
       allow delete: if false;
     }
 
-    // zaloUserLinks: users can read their own link, create/update via Cloud Functions
     match /zaloUserLinks/{firebaseUid} {
-      allow read: if request.auth != null
+      allow read: if isSignedIn()
         && request.auth.uid == firebaseUid;
-      allow write: if false; // Only Cloud Functions/Admin SDK
+      allow write: if false;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // DENY BY DEFAULT
+    // ═══════════════════════════════════════════════════════════════════════
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
