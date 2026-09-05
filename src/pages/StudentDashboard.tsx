@@ -14,27 +14,34 @@ import {
   Trophy,
 } from 'lucide-react';
 import { MetricCard } from '../components/MetricCard';
-import { SparkPageHeader } from '../components/SparkPageHeader';
 import { SparkEmptyState } from '../components/SparkEmptyState';
 import { SparkSkeleton } from '../components/SparkSkeleton';
 import { ErrorBanner } from '../components/ErrorBanner';
+import { DashboardCmsHeader } from '../components/DashboardCmsHeader';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
-import { getStudentSelfView } from '../services/familyDataService';
+import { getCmsDashboardContent, getStudentSelfView } from '../services/familyDataService';
 import { formatScheduleLabel } from '../utils/scheduleUtils';
-import type { LinkedStudentSummary } from '../types/learningcare';
+import type { CmsDashboardContent, LinkedStudentSummary } from '../types/learningcare';
 
 export function StudentDashboard() {
   const { user } = useLearningCareAuth();
   const navigate = useNavigate();
   const [student, setStudent] = useState<LinkedStudentSummary | null>(null);
+  const [cmsContent, setCmsContent] = useState<CmsDashboardContent | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
     setLoading(true);
-    getStudentSelfView(user.uid)
-      .then(setStudent)
+    Promise.all([
+      getStudentSelfView(user.uid),
+      getCmsDashboardContent().catch(() => null),
+    ])
+      .then(([studentView, dashboardContent]) => {
+        setStudent(studentView);
+        setCmsContent(dashboardContent);
+      })
       .catch(() => {
         setError('Không thể tải hồ sơ học viên. Vui lòng thử lại.');
       })
@@ -51,10 +58,11 @@ export function StudentDashboard() {
 
   return (
     <section className="page-stack">
-      <SparkPageHeader
+      <DashboardCmsHeader
         eyebrow="Học viên"
-        title="Tổng quan học tập"
-        subtitle="Theo dõi mục tiêu, tiến độ và lịch học của bạn."
+        fallbackTitle="Tổng quan học tập"
+        fallbackSubtitle="Theo dõi mục tiêu, tiến độ và lịch học của bạn."
+        content={cmsContent}
       />
 
       {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}

@@ -10,20 +10,21 @@ import {
   Users,
 } from 'lucide-react';
 import { MetricCard } from '../components/MetricCard';
-import { SparkPageHeader } from '../components/SparkPageHeader';
 import { SparkEmptyState } from '../components/SparkEmptyState';
 import { SparkSkeleton } from '../components/SparkSkeleton';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { StudentSelector } from '../components/StudentSelector';
+import { DashboardCmsHeader } from '../components/DashboardCmsHeader';
 import { useLearningCareAuth } from '../features/auth/AuthContext';
-import { getParentStudentViews } from '../services/familyDataService';
+import { getCmsDashboardContent, getParentStudentViews } from '../services/familyDataService';
 import { formatScheduleLabel } from '../utils/scheduleUtils';
-import type { LinkedStudentSummary } from '../types/learningcare';
+import type { CmsDashboardContent, LinkedStudentSummary } from '../types/learningcare';
 
 export function ParentDashboard() {
   const { user } = useLearningCareAuth();
   const navigate = useNavigate();
   const [students, setStudents] = useState<LinkedStudentSummary[]>([]);
+  const [cmsContent, setCmsContent] = useState<CmsDashboardContent | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string>('');
@@ -31,9 +32,13 @@ export function ParentDashboard() {
   useEffect(() => {
     if (!user) return;
     setLoading(true);
-    getParentStudentViews(user.uid)
-      .then((result) => {
+    Promise.all([
+      getParentStudentViews(user.uid),
+      getCmsDashboardContent().catch(() => null),
+    ])
+      .then(([result, dashboardContent]) => {
         setStudents(result);
+        setCmsContent(dashboardContent);
         if (result[0] && !selectedId) setSelectedId(result[0].studentId);
         setLoading(false);
       })
@@ -55,10 +60,11 @@ export function ParentDashboard() {
 
   return (
     <section className="page-stack">
-      <SparkPageHeader
+      <DashboardCmsHeader
         eyebrow="Phụ huynh"
-        title="Tổng quan gia đình"
-        subtitle="Theo dõi hành trình học tập, lịch học và học phí của con em bạn."
+        fallbackTitle="Tổng quan gia đình"
+        fallbackSubtitle="Theo dõi hành trình học tập, lịch học và học phí của con em bạn."
+        content={cmsContent}
       />
 
       {error && <ErrorBanner message={error} onRetry={() => window.location.reload()} />}

@@ -13,6 +13,7 @@ import {
 import { db } from '../firebase/client';
 import type {
   CmsAnnouncement,
+  CmsDashboardContent,
   FamilyNotification,
   LinkedStudentSummary,
   ParentStudentLinkRequest,
@@ -33,6 +34,24 @@ export async function getStudentSelfView(studentUserId: string): Promise<LinkedS
   const viewRef = doc(db, 'studentSelfViews', studentUserId);
   const snapshot = await getDoc(viewRef);
   return snapshot.exists() ? (snapshot.data() as LinkedStudentSummary) : null;
+}
+
+
+// ─── Dashboard CMS content ───
+
+/**
+ * Read the single admin-managed dashboard content document.
+ *
+ * This deliberately uses a direct signed-in Firestore read instead of a Cloud
+ * Function. The unified rules allow authenticated LearningCare users to read
+ * learningCareCms/dashboard, so one dashboard load costs one document read and
+ * does not keep any server instance warm.
+ */
+export async function getCmsDashboardContent(): Promise<CmsDashboardContent | null> {
+  const contentRef = doc(db, 'learningCareCms', 'dashboard');
+  const snapshot = await getDoc(contentRef);
+  if (!snapshot.exists()) return null;
+  return { id: snapshot.id, ...snapshot.data() } as CmsDashboardContent;
 }
 
 // ─── Notifications ───
