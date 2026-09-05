@@ -12,6 +12,56 @@
  */
 const CONSUMED_STATUSES = new Set(['present', 'absent', 'late']);
 
+function dedupeLogicalTuitionRecords(records) {
+  const list = Array.isArray(records) ? records.filter(Boolean) : [];
+  const groups = new Map();
+  const passthrough = [];
+
+  for (const rec of list) {
+    const invoiceCode = String(rec.invoice_code || '').trim().toUpperCase();
+    const studentId = String(rec.student_id || '').trim();
+    if (!invoiceCode || !studentId) {
+      passthrough.push(rec);
+      continue;
+    }
+    const key = studentId + '::' + invoiceCode;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(rec);
+  }
+
+  const canonical = [];
+  for (const rows of groups.values()) {
+    if (rows.length === 1) {
+      canonical.push(rows[0]);
+      continue;
+    }
+    const ranked = [...rows].sort((a, b) => {
+      const paidA = Number(a.paid_amount || 0);
+      const paidB = Number(b.paid_amount || 0);
+      if (paidA !== paidB) return paidB - paidA;
+
+      const statusRank = (value) => {
+        const st = String(value || '').toLowerCase();
+        if (st === 'paid') return 4;
+        if (st === 'partial') return 3;
+        if (st === 'overdue') return 2;
+        if (st === 'unpaid') return 1;
+        return 0;
+      };
+      const sr = statusRank(b.status) - statusRank(a.status);
+      if (sr !== 0) return sr;
+
+      const stamp = (r) => String(
+        r.updated_at || r.paid_at || r.created_at || r.registration_date || ''
+      );
+      return stamp(b).localeCompare(stamp(a));
+    });
+    canonical.push(ranked[0]);
+  }
+
+  return [...canonical, ...passthrough];
+}
+
 function computeSessionEntitlementStats(tuitionRecords, attendanceRows) {
   const eligible = (Array.isArray(tuitionRecords) ? tuitionRecords : [])
     .filter(r => Number(r?.sessions_count || 0) > 0 && String(r?.status || '').toLowerCase() !== 'cancelled');
@@ -130,4 +180,4 @@ function computeSessionEntitlementStats(tuitionRecords, attendanceRows) {
   };
 }
 
-module.exports = { computeSessionEntitlementStats };
+module.exports = { computeSessionEntitlementStats, dedupeLogicalTuitionRecords };
