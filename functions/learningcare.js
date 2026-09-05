@@ -16,6 +16,7 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
+const { computeSessionEntitlementStats, dedupeLogicalTuitionRecords } = require('./lib/tuitionStats');
 const {
   generateLearningCareStudentEmail,
   generateLearningCareStudentLoginCode,
@@ -2366,51 +2367,27 @@ function _buildRecentPayments(allTuition, limit = 10) {
   }));
 }
 
-function _buildRemainingSessionsSection(records, attendanceCounts) {
-  // Accepts a single tuition record (legacy) or an array of tuition records.
+function _buildRemainingSessionsSection(records, attendanceRecords) {
   const list = (Array.isArray(records) ? records : (records ? [records] : []))
     .filter(Boolean);
   if (list.length === 0) return null;
+
   const primary = list[0];
-
-  // Mirror CenterCare admin math: paid sessions = Σ sessions_count of PAID
-  // invoices; consumed = present + late + absent (excused does not consume).
-  const paidSessions = list
-    .filter(r => String(r.status || '').toLowerCase() === 'paid')
-    .reduce((sum, r) => sum + (Number(r.sessions_count) || 0), 0);
-  const totalSessions = list.reduce((sum, r) => sum + (Number(r.sessions_count) || 0), 0);
-  const sessionsCount = paidSessions > 0 ? paidSessions : totalSessions;
-
-  const explicitRemaining = primary.remaining_sessions != null ? Number(primary.remaining_sessions) : null;
-  const debtSessions = primary.debt_sessions != null ? Number(primary.debt_sessions) : null;
-
-  const attended = attendanceCounts
-    ? (attendanceCounts.present || 0) + (attendanceCounts.late || 0)
-    : null;
-  const consumed = attendanceCounts
-    ? (attendanceCounts.present || 0) + (attendanceCounts.late || 0) + (attendanceCounts.absent || 0)
-    : null;
-
-  let remainingSessions;
-  let usedSessions;
-  if (explicitRemaining != null) {
-    remainingSessions = explicitRemaining;
-    usedSessions = Math.max(0, sessionsCount - explicitRemaining);
-  } else {
-    // Derive from paid invoices + attendance when remaining_sessions is not
-    // tracked in tuition (same formula as the CenterCare student detail view).
-    remainingSessions = sessionsCount > 0 && consumed != null
-      ? Math.max(0, sessionsCount - consumed)
-      : null;
-    usedSessions = attended;
-  }
+  const stats = computeSessionEntitlementStats(
+    list,
+    Array.isArray(attendanceRecords) ? attendanceRecords : [],
+  );
 
   return {
-    sessionsCount,
-    remainingSessions,
-    usedSessions,
-    debtSessions,
-    estimatedRenewalDate: primary.estimated_renewal_date || null,
+    sessionsCount: stats.sessions_count,
+    remainingSessions: stats.remaining_sessions,
+    usedSessions: stats.used_sessions,
+    attendedSessions: stats.attended_sessions,
+    absentSessions: stats.absent_sessions,
+    excusedSessions: stats.excused_sessions,
+    entitlementCount: stats.entitlement_count,
+    debtSessions: primary.debt_sessions != null ? Number(primary.debt_sessions) : null,
+    estimatedRenewalDate: stats.estimated_renewal_date || primary.estimated_renewal_date || null,
     syncedAt: toDateString(primary.sessions_synced_at) || null,
   };
 }
@@ -2707,7 +2684,8 @@ async function buildLearningCareStudentProjection(db, tenantId, studentId) {
     if (snap.exists) classDataMap[cid] = { id: snap.id, ...snap.data() };
   });
 
-  const allTuition = tuitionSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const allTuitionRaw = tuitionSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const allTuition = dedupeLogicalTuitionRecords(allTuitionRaw);
   const allAttendance = attendanceSnap.docs.map(d => d.data());
   const allProgress = progressSnap.docs.map(d => d.data())
     .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
@@ -2747,7 +2725,7 @@ async function buildLearningCareStudentProjection(db, tenantId, studentId) {
     const classAttendance = allAttendance.filter(r => r.class_id === cid);
     const attendanceSection = _buildAttendanceSection(classAttendance);
     const remainingSessionsSection = effectiveTuition
-      ? { ..._buildRemainingSessionsSection(effectiveTuitionList, attendanceSection), scope: tuitionScope } : null;
+      ? { ..._buildRemainingSessionsSection(effectiveTuitionList, classAttendance), scope: tuitionScope } : null;
     const classNotes = allProgress.filter(r => r.class_id === cid);
     const teacherNotesSection = _buildTeacherNotesSection(classNotes);
 
@@ -2816,7 +2794,7 @@ async function buildLearningCareStudentProjection(db, tenantId, studentId) {
     topAttendance = _buildAttendanceSection(allAttendance);
     if (anyTuitionList.length > 0) {
       topTuition = { ..._buildTuitionSection(anyTuitionList[0]), scope: 'student' };
-      topRemainingSessions = { ..._buildRemainingSessionsSection(anyTuitionList, topAttendance), scope: 'student' };
+      topRemainingSessions = { ..._buildRemainingSessionsSection(anyTuitionList, allAttendance), scope: 'student' };
     }
   }
 

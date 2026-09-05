@@ -110,8 +110,9 @@ export function StudentDashboard() {
               variant="blue"
             />
             <MetricCard
-              label="Đã học"
+              label="Đã sử dụng"
               value={student.remainingSessions?.usedSessions ?? '—'}
+              hint="Có mặt + đi trễ + vắng không phép"
               icon={<BookOpen size={16} />}
               variant="teal"
             />
