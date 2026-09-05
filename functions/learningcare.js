@@ -16,7 +16,7 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
-const { computeSessionEntitlementStats } = require('./lib/tuitionStats');
+const { computeSessionEntitlementStats, dedupeLogicalTuitionRecords } = require('./lib/tuitionStats');
 const {
   generateLearningCareStudentEmail,
   generateLearningCareStudentLoginCode,
@@ -2684,7 +2684,8 @@ async function buildLearningCareStudentProjection(db, tenantId, studentId) {
     if (snap.exists) classDataMap[cid] = { id: snap.id, ...snap.data() };
   });
 
-  const allTuition = tuitionSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const allTuitionRaw = tuitionSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const allTuition = dedupeLogicalTuitionRecords(allTuitionRaw);
   const allAttendance = attendanceSnap.docs.map(d => d.data());
   const allProgress = progressSnap.docs.map(d => d.data())
     .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
