@@ -68,6 +68,10 @@ export interface RemainingSessionsSection {
   sessionsCount: number;
   remainingSessions: number | null;
   usedSessions: number | null;
+  attendedSessions?: number | null;
+  absentSessions?: number | null;
+  excusedSessions?: number | null;
+  entitlementCount?: number | null;
   debtSessions: number | null;
   estimatedRenewalDate: string | null;
   syncedAt: string | null;
