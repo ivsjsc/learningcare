@@ -1,0 +1,75 @@
+name: Deploy LearningCare Production
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - "firebase.json"
+      - ".github/workflows/deploy-production.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: learningcare-production
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IVSCENTERCARE || secrets.FIREBASE_SERVICE_ACCOUNT || secrets.GCP_SA_KEY }}
+      FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build production portal
+        run: npm run build
+
+      - name: Configure Firebase credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${FIREBASE_SERVICE_ACCOUNT_JSON:-}" ]; then
+            SA_FILE="$RUNNER_TEMP/firebase-service-account.json"
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$SA_FILE"
+            echo "GOOGLE_APPLICATION_CREDENTIALS=$SA_FILE" >> "$GITHUB_ENV"
+            echo "FIREBASE_AUTH_MODE=service_account" >> "$GITHUB_ENV"
+          elif [ -n "${FIREBASE_TOKEN:-}" ]; then
+            echo "FIREBASE_AUTH_MODE=token" >> "$GITHUB_ENV"
+          else
+            echo "::error::Missing Firebase credential. Configure FIREBASE_SERVICE_ACCOUNT_IVSCENTERCARE, FIREBASE_SERVICE_ACCOUNT, GCP_SA_KEY, or FIREBASE_TOKEN."
+            exit 1
+          fi
+
+      - name: Deploy LearningCare hosting only
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${FIREBASE_AUTH_MODE}" = "service_account" ]; then
+            npx --yes firebase-tools@15.15.0 deploy               --project ivscentercare               --only hosting:learningcare               --non-interactive
+          else
+            npx --yes firebase-tools@15.15.0 deploy               --project ivscentercare               --only hosting:learningcare               --non-interactive               --token "$FIREBASE_TOKEN"
+          fi
