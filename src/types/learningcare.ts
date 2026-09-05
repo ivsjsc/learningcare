@@ -1,5 +1,20 @@
 export type LearningCareRole = 'PARENT' | 'STUDENT';
 
+export interface CmsDashboardContent {
+  id?: string;
+  title?: string;
+  subtitle?: string;
+  description?: string;
+  primaryCtaLabel?: string;
+  primaryCtaUrl?: string;
+  secondaryCtaLabel?: string;
+  secondaryCtaUrl?: string;
+  dashboardNoticeTitle?: string;
+  dashboardNoticeBody?: string;
+  updatedAt?: unknown;
+  updatedBy?: string;
+}
+
 // ─── Dashboard projection (matches backend buildLearningCareStudentProjection) ───
 
 export interface LinkedStudentSummary {
