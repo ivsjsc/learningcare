@@ -1,0 +1,54 @@
+name: Temporary Session Entitlement Validation
+
+on:
+  push:
+    branches:
+      - fix/session-entitlement-sync-20260905
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  domain-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify duplicate payments do not multiply entitlement
+        run: |
+          node <<'NODE'
+          const { computeSessionEntitlementStats } = require('./functions/lib/tuitionStats');
+          const tuition = [
+            { id:'A', class_id:'CLS01', status:'paid', sessions_count:120, start_date:'2026-06-01' },
+            { id:'B', class_id:'CLS01', status:'paid', sessions_count:120, start_date:'2026-06-01' },
+          ];
+          const attendance = Array.from({length:21}, (_, i) => ({
+            class_id:'CLS01', status:'absent', date:`2026-07-${String(i+1).padStart(2,'0')}`
+          }));
+          const stats = computeSessionEntitlementStats(tuition, attendance);
+          if (stats.sessions_count !== 120 || stats.used_sessions !== 21 || stats.remaining_sessions !== 99) {
+            throw new Error('Unexpected entitlement stats: ' + JSON.stringify(stats));
+          }
+          const excused = computeSessionEntitlementStats(
+            [{ id:'C', entitlement_id:'ENT-C', class_id:'CLS02', status:'paid', sessions_count:10, start_date:'2026-06-01' }],
+            [{ class_id:'CLS02', status:'excused', date:'2026-07-01' }]
+          );
+          if (excused.remaining_sessions !== 10) {
+            throw new Error('Excused incorrectly consumed a session: ' + JSON.stringify(excused));
+          }
+          console.log('Canonical entitlement smoke test PASS');
+          NODE
