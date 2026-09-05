@@ -1,3 +1,4 @@
+# Production release: CenterCare shared Firebase project
 name: Deploy LearningCare Production
 
 on:
