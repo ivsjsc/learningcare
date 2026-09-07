@@ -333,6 +333,7 @@ export interface FamilyNotification {
 // ─── Parent-Student Link Request ───
 
 export interface ParentStudentLinkRequest {
+  tenantCode: string;
   studentCode: string;
   relationship: 'mother' | 'father' | 'guardian';
   phoneLast4: string;

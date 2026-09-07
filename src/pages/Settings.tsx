@@ -6,6 +6,7 @@ import { requestParentStudentLink } from '../services/familyDataService';
 
 export function Settings() {
   const { user, role } = useLearningCareAuth();
+  const [tenantCode, setTenantCode] = useState('');
   const [studentCode, setStudentCode] = useState('');
   const [phoneLast4, setPhoneLast4] = useState('');
   const [relationship, setRelationship] = useState<'mother' | 'father' | 'guardian'>('mother');
@@ -17,6 +18,11 @@ export function Settings() {
     event.preventDefault();
     if (!user) return;
 
+    if (!tenantCode.trim()) {
+      setError('Vui lòng nhập mã trung tâm.');
+      return;
+    }
+
     if (phoneLast4.length !== 4 || !/^\d{4}$/.test(phoneLast4)) {
       setError('Vui lòng nhập đúng 4 chữ số cuối SĐT.');
       return;
@@ -25,8 +31,9 @@ export function Settings() {
     setSubmitting(true);
     setError('');
     try {
-      await requestParentStudentLink(user.uid, { studentCode, relationship, phoneLast4 });
-      setMessage('Đã gửi yêu cầu liên kết! IVS sẽ xác thực và mở dữ liệu học viên.');
+      await requestParentStudentLink(user.uid, { tenantCode, studentCode, relationship, phoneLast4 });
+      setMessage('Đã gửi yêu cầu liên kết! Trung tâm sẽ xác thực đúng mã trung tâm + mã học viên trước khi mở dữ liệu.');
+      setTenantCode('');
       setStudentCode('');
       setPhoneLast4('');
     } catch {
@@ -76,8 +83,19 @@ export function Settings() {
             <h3>Liên kết học viên</h3>
           </div>
           <p style={{ fontSize: '0.85rem', color: 'var(--c-text-muted)' }}>
-            Nhập mã học viên và 4 số cuối SĐT đã đăng ký tại trung tâm IVS.
+            Liên kết được xác định theo cặp mã trung tâm + mã học viên để tránh nhầm học viên trùng mã giữa các cơ sở.
           </p>
+
+          <label>
+            <span className="label-text">Mã trung tâm</span>
+            <input
+              autoComplete="organization"
+              value={tenantCode}
+              onChange={(e) => setTenantCode(e.target.value)}
+              placeholder="Ví dụ: longthanh"
+              required
+            />
+          </label>
 
           <label>
             <span className="label-text">Mã học viên</span>

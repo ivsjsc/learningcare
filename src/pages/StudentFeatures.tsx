@@ -57,7 +57,7 @@ export function StudentFeatures() {
         setStudent(view);
 
         // Load reward points if we have a student
-        if (studentId) {
+        if (studentId && view) {
           const pointsData = await getStudentRewardPoints(studentId, view.sourceTenantId);
           setRewards(pointsData);
         }
