@@ -20,19 +20,22 @@ export function Rewards() {
     const loadRewards = async () => {
       try {
         let studentId: string | null = null;
+        let sourceTenantId: string | null = null;
         if (role === 'STUDENT') {
           const view = await getStudentSelfView(user.uid);
           studentId = view?.studentId || null;
+          sourceTenantId = view?.sourceTenantId || null;
         } else {
           // Parent — use first linked student (if any)
           const views = await getParentStudentViews(user.uid);
           studentId = views[0]?.studentId || null;
+          sourceTenantId = views[0]?.sourceTenantId || null;
         }
-        if (!studentId) {
+        if (!studentId || !sourceTenantId) {
           setRewards(null);
           return;
         }
-        const data = await getStudentRewardPoints(studentId);
+        const data = await getStudentRewardPoints(studentId, sourceTenantId);
         setRewards(data);
       } catch {
         setError('Không thể tải điểm thưởng. Vui lòng thử lại.');
