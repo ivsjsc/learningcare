@@ -2,6 +2,8 @@
 name: Deploy LearningCare Production
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
     paths:
@@ -53,6 +55,7 @@ jobs:
         run: npm run build
 
       - name: Configure Firebase credentials
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
@@ -69,6 +72,7 @@ jobs:
           fi
 
       - name: Deploy LearningCare hosting only
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail
