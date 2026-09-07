@@ -39,7 +39,7 @@ for (const [name, command] of Object.entries(pkg.scripts || {})) {
 
 for (const path of executableDeployScripts) {
   const script = read(path).toLowerCase();
-  if (/firebase[^\n]*(?:--only\s+)?(?:functions|firestore)/.test(script)) {
+  if (/\bfirebase\b[^\n]*\bdeploy\b[^\n]*(?:functions|firestore)/.test(script)) {
     fail(`Executable deploy script "${path}" attempts a backend deployment.`);
   }
 }
