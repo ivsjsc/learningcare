@@ -6,33 +6,53 @@ export interface ScheduleSlot {
   note?: string;
 }
 
+// CenterCare canonical contract: 1=CN, 2=T2, 3=T3, 4=T4, 5=T5, 6=T6, 7=T7.
 export const VIETNAMESE_DAYS: Record<number, string> = {
-  1: 'Thứ 2', 2: 'Thứ 3', 3: 'Thứ 4', 4: 'Thứ 5',
-  5: 'Thứ 6', 6: 'Thứ 7', 7: 'CN',
+  1: 'CN', 2: 'Thứ 2', 3: 'Thứ 3', 4: 'Thứ 4',
+  5: 'Thứ 5', 6: 'Thứ 6', 7: 'Thứ 7',
 };
 
 export const SHORT_DAYS: Record<number, string> = {
-  1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7', 7: 'CN',
+  1: 'CN', 2: 'T2', 3: 'T3', 4: 'T4', 5: 'T5', 6: 'T6', 7: 'T7',
 };
 
 export function parseScheduleDetails(raw: string | null | unknown): ScheduleSlot[] | null {
   if (!raw) return null;
-  // Handle array input (Firestore may deserialize JSON arrays as actual arrays)
-  if (Array.isArray(raw)) {
-    if (raw.length === 0 || !raw[0]?.weekdays) return null;
-    return raw as ScheduleSlot[];
+
+  let parsed: unknown = raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith('[') && !trimmed.startsWith('{')) return null;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
   }
-  if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!trimmed.startsWith('[') && !trimmed.startsWith('{')) return null;
-  try {
-    const parsed = JSON.parse(trimmed);
-    const arr = Array.isArray(parsed) ? parsed : [parsed];
-    if (arr.length === 0 || !arr[0]?.weekdays) return null;
-    return arr as ScheduleSlot[];
-  } catch {
-    return null;
-  }
+
+  const candidate = Array.isArray(parsed)
+    ? parsed
+    : (parsed && typeof parsed === 'object' && Array.isArray((parsed as any).slots))
+      ? (parsed as any).slots
+      : [parsed];
+
+  const slots = candidate
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .map((item) => ({
+      weekdays: Array.isArray(item.weekdays)
+        ? [...new Set(item.weekdays
+            .map((day) => Number(day))
+            .filter((day) => Number.isInteger(day) && day >= 1 && day <= 7))]
+            .sort((a, b) => a - b)
+        : [],
+      startTime: item.startTime ? String(item.startTime) : undefined,
+      endTime: item.endTime ? String(item.endTime) : undefined,
+      room: item.room ? String(item.room) : undefined,
+      note: item.note ? String(item.note) : undefined,
+    }))
+    .filter((slot) => slot.weekdays.length > 0 && Boolean(slot.startTime));
+
+  return slots.length > 0 ? slots : null;
 }
 
 export function formatTime(time?: string): string {
