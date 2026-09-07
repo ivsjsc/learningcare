@@ -26,8 +26,31 @@ import type {
 
 export async function getParentStudentViews(parentUserId: string): Promise<LinkedStudentSummary[]> {
   const viewsRef = collection(db, 'familyStudentViews', parentUserId, 'students');
-  const snapshot = await getDocs(query(viewsRef, orderBy('studentName'), limit(25)));
-  return snapshot.docs.map((item) => item.data() as LinkedStudentSummary);
+  const snapshot = await getDocs(query(viewsRef, orderBy('studentName'), limit(50)));
+
+  const byTenantStudent = new Map<string, { view: LinkedStudentSummary; canonical: boolean }>();
+  for (const item of snapshot.docs) {
+    const view = item.data() as LinkedStudentSummary;
+    const tenantId = String(view.sourceTenantId || '').trim();
+    const studentId = String(view.studentId || '').trim();
+    if (!studentId) continue;
+
+    const key = `${tenantId || '__legacy__'}::${studentId}`;
+    const canonicalDocId = tenantId ? `${tenantId}__${studentId}` : '';
+    const canonical = Boolean(
+      view.contractVersion === 'centercare.learning.v1'
+      || (canonicalDocId && item.id === canonicalDocId),
+    );
+    const current = byTenantStudent.get(key);
+
+    if (!current || (canonical && !current.canonical)) {
+      byTenantStudent.set(key, { view, canonical });
+    }
+  }
+
+  return [...byTenantStudent.values()]
+    .map((entry) => entry.view)
+    .sort((a, b) => String(a.studentName || '').localeCompare(String(b.studentName || ''), 'vi'));
 }
 
 export async function getStudentSelfView(studentUserId: string): Promise<LinkedStudentSummary | null> {
@@ -107,7 +130,12 @@ export async function getActiveCmsAnnouncements(): Promise<CmsAnnouncement[]> {
 // ─── Goals / Badges / Rewards (tenant-scoped canonical views) ───
 
 function scopedStudentKey(sourceTenantId: string, studentId: string): string {
-  return `${encodeURIComponent(sourceTenantId.trim())}__${encodeURIComponent(studentId.trim())}`;
+  const tenant = sourceTenantId.trim();
+  const student = studentId.trim();
+  if (!tenant || !student || tenant.includes('/') || student.includes('/')) {
+    throw new Error('Invalid tenant/student key.');
+  }
+  return `${tenant}__${student}`;
 }
 
 function belongsToStudentTenant(
