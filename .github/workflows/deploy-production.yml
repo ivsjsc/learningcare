@@ -46,6 +46,9 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Validate CenterCare consumer contract
+        run: npm run contract:validate
+
       - name: Build production portal
         run: npm run build
 
