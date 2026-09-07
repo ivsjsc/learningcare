@@ -229,9 +229,9 @@ syncFamilyNotifications
 
 ## Operational checks before deploy
 
-1. Validate JSON: `firebase.json`, root `package.json`, `learningcare/package.json`.
+1. Run `npm run contract:validate`; it must confirm hosting-only deployment.
 2. Typecheck: `npm run typecheck:learningcare`.
 3. Build: `npm run build:learningcare`.
-4. Confirm hosting target: `.firebaserc` has `targets.ivscentercare.hosting.learningcare = ["learningcare"]`.
-5. Deploy rules before exposing real users: `firebase deploy --only firestore:rules`.
-6. Deploy portal: `firebase deploy --only hosting:learningcare`.
+4. Deploy portal only: `npm run deploy:learningcare`.
+5. If rules/functions/indexes changed, release them separately from `IVSJSC-VN/centercare`.
+6. Never deploy Firestore rules or Functions from this repository.
