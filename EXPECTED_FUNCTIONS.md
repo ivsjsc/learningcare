@@ -5,9 +5,11 @@
 **Total Expected Functions:** 55
 
 ## Source of Truth
-This file is the single source of truth for expected functions.  
-DO NOT deploy from separate CenterCare or LearningCare codebases.  
-ALWAYS deploy from `D:\IVS\Apps\PRODUCTION\learningcare\functions\index-unified.js`
+The authoritative Firebase Functions implementation is `IVSJSC-VN/centercare/functions`.
+This inventory is retained only as a compatibility checklist for LearningCare consumers.
+
+**Never deploy Functions from the LearningCare repository.**
+Backend changes and function inventory updates must be implemented and released from CenterCare.
 
 ## Function Categories
 
@@ -107,6 +109,6 @@ node scripts/verify-functions-list.cjs
 ## Update Process
 When adding/removing functions:
 1. Update this file FIRST
-2. Update `index-unified.js`
-3. Commit both changes together
-4. Deploy and verify
+2. Update the authoritative implementation in `IVSJSC-VN/centercare/functions`
+3. Update the CenterCare function inventory/tests
+4. Deploy from CenterCare and verify
