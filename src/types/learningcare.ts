@@ -46,6 +46,8 @@ export interface LinkedStudentSummary {
   // Metadata
   permissions: Record<string, unknown> | null;
   sourceTenantId: string;
+  contractVersion?: 'centercare.learning.v1';
+  sourceMode?: 'cloud';
   multiClassWarning: string | null;
   projectionSyncedAt: string;
   updatedAt: unknown;
@@ -54,9 +56,13 @@ export interface LinkedStudentSummary {
 export interface ScheduleSection {
   classId: string | null;
   className: string | null;
+  teacherId?: string | null;
   teacherName: string | null;
   scheduleDetails: string | null;
+  weekdayConvention?: 'vi-day-number-v1';
+  roomId?: string | null;
   room: string | null;
+  campusId?: string | null;
   status: string | null;
   enrollmentStatus: string | null;
 }
