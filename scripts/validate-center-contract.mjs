@@ -47,6 +47,12 @@ for (const path of executableDeployScripts) {
 if (!familyData.includes("'familyStudentViews'") || !familyData.includes("'studentSelfViews'")) {
   fail('LearningCare dashboard must consume CenterCare-owned materialized projections.');
 }
+if (!familyData.includes("'parentStudentLinks'") || !familyData.includes("where('parentUserId', '==', parentUserId)")) {
+  fail('Parent dashboards must resolve active tenant-scoped links before reading family projections.');
+}
+if (/collection\(db,\s*['"]familyStudentViews['"]/.test(familyData)) {
+  fail('Parent dashboards must not broad-list familyStudentViews; read only link-authorized documents.');
+}
 if (/collection\(db,\s*['"]users['"]/.test(familyData)) {
   fail('LearningCare consumer service must not read raw CenterCare tenant collections.');
 }
