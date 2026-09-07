@@ -133,7 +133,12 @@ async function getScopedStudentItems<T extends { studentId?: string; sourceTenan
     scopedStudentKey(sourceTenantId, studentId),
     'items',
   );
-  const canonical = await getDocs(query(canonicalRef, limit(50)));
+  const canonical = await getDocs(query(
+    canonicalRef,
+    where('studentId', '==', studentId),
+    where('sourceTenantId', '==', sourceTenantId),
+    limit(50),
+  ));
   const canonicalItems = canonical.docs
     .map((item) => item.data() as T)
     .filter((item) => belongsToStudentTenant(item, studentId, sourceTenantId));
@@ -144,7 +149,12 @@ async function getScopedStudentItems<T extends { studentId?: string; sourceTenan
   // another tenant even when the raw student id collides (e.g. STU001).
   try {
     const legacyRef = collection(db, collectionName, studentId, 'items');
-    const legacy = await getDocs(query(legacyRef, limit(50)));
+    const legacy = await getDocs(query(
+      legacyRef,
+      where('studentId', '==', studentId),
+      where('sourceTenantId', '==', sourceTenantId),
+      limit(50),
+    ));
     return legacy.docs
       .map((item) => item.data() as T)
       .filter((item) => belongsToStudentTenant(item, studentId, sourceTenantId));
@@ -176,10 +186,14 @@ export async function getStudentRewardPoints(
     'studentRewardPoints',
     scopedStudentKey(sourceTenantId, studentId),
   );
-  const canonical = await getDoc(canonicalRef);
-  if (canonical.exists()) {
-    const data = canonical.data() as StudentRewardPoints;
-    return belongsToStudentTenant(data, studentId, sourceTenantId) ? data : null;
+  try {
+    const canonical = await getDoc(canonicalRef);
+    if (canonical.exists()) {
+      const data = canonical.data() as StudentRewardPoints;
+      return belongsToStudentTenant(data, studentId, sourceTenantId) ? data : null;
+    }
+  } catch {
+    // Missing/legacy canonical docs may be denied by resource-based rules.
   }
 
   try {
