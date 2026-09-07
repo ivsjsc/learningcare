@@ -29,7 +29,7 @@ export function StudentGoals() {
           setGoals([]);
           return;
         }
-        const data = await getStudentGoals(studentId);
+        const data = await getStudentGoals(studentId, view.sourceTenantId);
         setGoals(data);
       })
       .catch(() => setError('Không thể tải mục tiêu. Vui lòng thử lại.'))
