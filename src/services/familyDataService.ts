@@ -104,22 +104,90 @@ export async function getActiveCmsAnnouncements(): Promise<CmsAnnouncement[]> {
   }
 }
 
-// ─── Goals / Badges / Rewards (Phase 2 — real data) ───
+// ─── Goals / Badges / Rewards (tenant-scoped canonical views) ───
 
-export async function getStudentGoals(studentId: string): Promise<StudentGoal[]> {
-  const goalsRef = collection(db, 'studentGoals', studentId, 'items');
-  const snapshot = await getDocs(query(goalsRef, limit(50)));
-  return snapshot.docs.map((item) => item.data() as StudentGoal);
+function scopedStudentKey(sourceTenantId: string, studentId: string): string {
+  return `${encodeURIComponent(sourceTenantId.trim())}__${encodeURIComponent(studentId.trim())}`;
 }
 
-export async function getStudentBadges(studentId: string): Promise<StudentBadge[]> {
-  const badgesRef = collection(db, 'studentBadges', studentId, 'items');
-  const snapshot = await getDocs(query(badgesRef, limit(50)));
-  return snapshot.docs.map((item) => item.data() as StudentBadge);
+function belongsToStudentTenant(
+  value: { studentId?: string; sourceTenantId?: string } | null | undefined,
+  studentId: string,
+  sourceTenantId: string,
+): boolean {
+  return Boolean(
+    value
+    && value.studentId === studentId
+    && value.sourceTenantId === sourceTenantId,
+  );
 }
 
-export async function getStudentRewardPoints(studentId: string): Promise<StudentRewardPoints | null> {
-  const pointsRef = doc(db, 'studentRewardPoints', studentId);
-  const snapshot = await getDoc(pointsRef);
-  return snapshot.exists() ? (snapshot.data() as StudentRewardPoints) : null;
+async function getScopedStudentItems<T extends { studentId?: string; sourceTenantId?: string }>(
+  collectionName: 'studentGoals' | 'studentBadges',
+  studentId: string,
+  sourceTenantId: string,
+): Promise<T[]> {
+  const canonicalRef = collection(
+    db,
+    collectionName,
+    scopedStudentKey(sourceTenantId, studentId),
+    'items',
+  );
+  const canonical = await getDocs(query(canonicalRef, limit(50)));
+  const canonicalItems = canonical.docs
+    .map((item) => item.data() as T)
+    .filter((item) => belongsToStudentTenant(item, studentId, sourceTenantId));
+
+  if (canonicalItems.length > 0) return canonicalItems;
+
+  // Backward compatibility only. Never surface a legacy record belonging to
+  // another tenant even when the raw student id collides (e.g. STU001).
+  try {
+    const legacyRef = collection(db, collectionName, studentId, 'items');
+    const legacy = await getDocs(query(legacyRef, limit(50)));
+    return legacy.docs
+      .map((item) => item.data() as T)
+      .filter((item) => belongsToStudentTenant(item, studentId, sourceTenantId));
+  } catch {
+    return [];
+  }
+}
+
+export async function getStudentGoals(
+  studentId: string,
+  sourceTenantId: string,
+): Promise<StudentGoal[]> {
+  return getScopedStudentItems<StudentGoal>('studentGoals', studentId, sourceTenantId);
+}
+
+export async function getStudentBadges(
+  studentId: string,
+  sourceTenantId: string,
+): Promise<StudentBadge[]> {
+  return getScopedStudentItems<StudentBadge>('studentBadges', studentId, sourceTenantId);
+}
+
+export async function getStudentRewardPoints(
+  studentId: string,
+  sourceTenantId: string,
+): Promise<StudentRewardPoints | null> {
+  const canonicalRef = doc(
+    db,
+    'studentRewardPoints',
+    scopedStudentKey(sourceTenantId, studentId),
+  );
+  const canonical = await getDoc(canonicalRef);
+  if (canonical.exists()) {
+    const data = canonical.data() as StudentRewardPoints;
+    return belongsToStudentTenant(data, studentId, sourceTenantId) ? data : null;
+  }
+
+  try {
+    const legacy = await getDoc(doc(db, 'studentRewardPoints', studentId));
+    if (!legacy.exists()) return null;
+    const data = legacy.data() as StudentRewardPoints;
+    return belongsToStudentTenant(data, studentId, sourceTenantId) ? data : null;
+  } catch {
+    return null;
+  }
 }
