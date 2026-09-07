@@ -2,11 +2,8 @@
 /**
  * Deploy LearningCare with Zalo Integration
  * 
- * This script:
- * 1. Builds the web app
- * 2. Deploys to Firebase Hosting
- * 3. Deploys Cloud Functions (ZNS notifications)
- * 4. Verifies deployment
+ * This script is intentionally hosting-only.
+ * Firebase Functions / Firestore resources are owned by IVSJSC-VN/centercare.
  */
 
 import { execSync } from 'child_process';
@@ -48,18 +45,17 @@ async function main() {
     process.exit(1);
   }
 
-  // Step 2: Build web app
-  console.log('\n🔨 Step 2: Building web app...');
+  // Step 2: Validate consumer/backend boundary.
+  console.log('\n🔒 Step 2: Validating CenterCare consumer contract...');
+  await runCommand('npm run contract:validate');
+
+  // Step 3: Build web app.
+  console.log('\n🔨 Step 3: Building web app...');
   await runCommand('npm run build:learningcare');
 
-  // Step 3: Deploy to Firebase Hosting
-  console.log('\n🌐 Step 3: Deploying to Firebase Hosting...');
-  await runCommand('firebase deploy --only hosting');
-
-  // Step 4: Deploy Cloud Functions
-  console.log('\n⚡ Step 4: Deploying Cloud Functions...');
-  console.log('   (This may take a few minutes)');
-  await runCommand('firebase deploy --only functions');
+  // Step 4: Deploy LearningCare hosting only.
+  console.log('\n🌐 Step 4: Deploying LearningCare hosting...');
+  await runCommand('firebase --project ivscentercare deploy --only hosting:learningcare');
 
   // Step 5: Verify deployment
   console.log('\n✅ Step 5: Verifying deployment...');
@@ -77,11 +73,8 @@ async function main() {
   console.log('   3. Add deep link to Zalo OA');
   console.log('   4. Test ZNS notifications');
   
-  console.log('\n📊 Check Cloud Functions:');
-  console.log('   firebase functions:log');
-  
-  console.log('\n🔐 Verify secrets:');
-  console.log('   firebase functions:secrets:list');
+  console.log('\nBackend note:');
+  console.log('   Functions / Firestore releases must be performed from IVSJSC-VN/centercare.');
   
   console.log('\n' + '='.repeat(60));
 }

@@ -1,46 +1,48 @@
-# 🚀 Hướng dẫn Triển khai Production Zalo Mini App LearningCare
+# LearningCare Production Deployment
 
-Tài liệu này hướng dẫn các bước cuối cùng để đưa Zalo Mini App lên Production một cách an toàn.
+## Deployment authority
 
-## Bước 1: Thiết lập Secrets (Quan trọng)
+LearningCare is a **hosting-only consumer** of CenterCare.
 
-Chạy các lệnh thiết lập Secret cho Firebase Functions (nếu chưa làm):
-Xem chi tiết tại `scripts/PRODUCTION_ZALO_SETUP.md`.
+Do not deploy any of the following from this repository:
 
-```bash
-# Ví dụ thiết lập ID ứng dụng
-firebase functions:secrets:set ZALO_APP_ID
-firebase functions:secrets:set ZALO_APP_SECRET
+```text
+Firebase Functions
+Firestore rules
+Firestore indexes
+CenterCare operational data migrations
 ```
 
-## Bước 2: Kiểm tra Inventory Functions
+Those resources are owned by:
 
-Đảm bảo hệ thống đang ở trạng thái 55/55 functions:
-
-```bash
-node scripts/verify-functions-list.cjs
+```text
+IVSJSC-VN/centercare
+Firebase project: ivscentercare
 ```
 
-## Bước 3: Deploy Backend (Firebase)
-
-Nếu có thay đổi code backend hoặc sau khi cập nhật Secrets, hãy deploy lại:
+## Web portal release
 
 ```bash
-# Chỉ deploy functions để tránh ảnh hưởng hosting khác
-firebase deploy --only functions
+npm ci
+npm run typecheck:learningcare
+npm run contract:validate
+npm run build:learningcare
+npm run deploy:learningcare
 ```
 
-## Bước 4: Deploy Mini App (Zalo)
+`npm run deploy:learningcare` deploys only `hosting:learningcare`.
 
-1. Mở [Zalo Developer Console](https://developers.zalo.me/).
-2. Chọn ứng dụng có ID: `1712776410811337542`.
-3. Sử dụng công cụ `zmp-cli` hoặc giao diện Web để upload thư mục `learningcare-mini-app`.
-4. Sau khi upload, chọn "Thiết lập phiên bản" và gửi xét duyệt (nếu cần).
+## Backend changes
 
-## Bước 5: Kiểm soát an toàn
+When a LearningCare feature requires a new projection field, calculation, rule, index,
+Cloud Function, or tenant-scoped query:
 
-- Lần đầu chạy, hãy đảm bảo `ZALO_REAL_SEND_ENABLED` được đặt là `false` để kiểm tra log.
-- Kiểm tra log trên Firebase Console để xác nhận không có lỗi API Zalo.
+1. Implement the canonical change in `IVSJSC-VN/centercare`.
+2. Run CenterCare production quality gates.
+3. Deploy the CenterCare backend from the CenterCare repository.
+4. Update LearningCare types/UI only after the canonical contract exists.
 
----
-*Chúc mừng! Bạn đã sẵn sàng đưa LearningCare lên Zalo Production.*
+## Zalo Mini App
+
+Zalo-specific UI assets may still be released through Zalo Developer Console.
+Any Firebase backend used by Zalo follows the same CenterCare ownership boundary.

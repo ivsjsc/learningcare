@@ -28,7 +28,7 @@ export function StudentBadges() {
           setBadges([]);
           return;
         }
-        const data = await getStudentBadges(studentId);
+        const data = await getStudentBadges(studentId, view.sourceTenantId);
         setBadges(data);
       })
       .catch(() => setError('Không thể tải huy hiệu. Vui lòng thử lại.'))

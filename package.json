@@ -10,9 +10,10 @@
     "preview": "vite preview --host 0.0.0.0",
     "typecheck:learningcare": "tsc --project tsconfig.json",
     "build:learningcare": "vite build",
-    "deploy:hosting": "firebase deploy --only hosting",
-    "deploy:learningcare": "npm run build:learningcare && firebase deploy --only hosting",
-    "test:learningcare:rules": "firebase --config ../centercare/firebase.json emulators:exec --only firestore \"node scripts/test-learningcare-rules.cjs\""
+    "deploy:hosting": "npm run contract:validate && npm run build:learningcare && firebase --project ivscentercare deploy --only hosting:learningcare",
+    "deploy:learningcare": "npm run deploy:hosting",
+    "contract:validate": "node scripts/validate-center-contract.mjs",
+    "test:contract": "npm run typecheck:learningcare && npm run contract:validate"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.0.4",
