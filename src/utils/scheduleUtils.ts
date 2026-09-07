@@ -30,27 +30,34 @@ export function parseScheduleDetails(raw: string | null | unknown): ScheduleSlot
     }
   }
 
-  const candidate = Array.isArray(parsed)
-    ? parsed
-    : (parsed && typeof parsed === 'object' && Array.isArray((parsed as any).slots))
-      ? (parsed as any).slots
+  const candidate: unknown[] = Array.isArray(parsed)
+    ? (parsed as unknown[])
+    : (parsed && typeof parsed === 'object' && Array.isArray((parsed as { slots?: unknown[] }).slots))
+      ? ((parsed as { slots: unknown[] }).slots)
       : [parsed];
 
-  const slots = candidate
-    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
-    .map((item) => ({
-      weekdays: Array.isArray(item.weekdays)
-        ? [...new Set(item.weekdays
-            .map((day) => Number(day))
-            .filter((day) => Number.isInteger(day) && day >= 1 && day <= 7))]
-            .sort((a, b) => a - b)
-        : [],
-      startTime: item.startTime ? String(item.startTime) : undefined,
-      endTime: item.endTime ? String(item.endTime) : undefined,
-      room: item.room ? String(item.room) : undefined,
-      note: item.note ? String(item.note) : undefined,
-    }))
-    .filter((slot) => slot.weekdays.length > 0 && Boolean(slot.startTime));
+  const slots: ScheduleSlot[] = candidate
+    .filter((item: unknown): item is Record<string, unknown> =>
+      Boolean(item) && typeof item === 'object')
+    .map((item: Record<string, unknown>): ScheduleSlot => {
+      const rawWeekdays: unknown[] = Array.isArray(item.weekdays)
+        ? (item.weekdays as unknown[])
+        : [];
+      const weekdays = [...new Set(
+        rawWeekdays
+          .map((day: unknown) => Number(day))
+          .filter((day: number) => Number.isInteger(day) && day >= 1 && day <= 7),
+      )].sort((a: number, b: number) => a - b);
+
+      return {
+        weekdays,
+        startTime: item.startTime ? String(item.startTime) : undefined,
+        endTime: item.endTime ? String(item.endTime) : undefined,
+        room: item.room ? String(item.room) : undefined,
+        note: item.note ? String(item.note) : undefined,
+      };
+    })
+    .filter((slot: ScheduleSlot) => slot.weekdays.length > 0 && Boolean(slot.startTime));
 
   return slots.length > 0 ? slots : null;
 }
