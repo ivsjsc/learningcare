@@ -14,6 +14,10 @@ const pkg = JSON.parse(read('package.json'));
 const familyData = read('src/services/familyDataService.ts');
 const scheduleUtils = read('src/utils/scheduleUtils.ts');
 const learningTypes = read('src/types/learningcare.ts');
+const executableDeployScripts = [
+  'scripts/deploy-staging.sh',
+  'scripts/deploy-with-zalo.js',
+];
 
 if (Object.prototype.hasOwnProperty.call(firebase, 'functions')) {
   fail('LearningCare firebase.json must not declare Functions. CenterCare owns the backend.');
@@ -30,6 +34,13 @@ for (const [name, command] of Object.entries(pkg.scripts || {})) {
   const value = String(command || '').toLowerCase();
   if (value.includes('functions') || value.includes('firestore')) {
     fail(`Deploy script "${name}" crosses the CenterCare backend boundary.`);
+  }
+}
+
+for (const path of executableDeployScripts) {
+  const script = read(path).toLowerCase();
+  if (/firebase[^\n]*(?:--only\s+)?(?:functions|firestore)/.test(script)) {
+    fail(`Executable deploy script "${path}" attempts a backend deployment.`);
   }
 }
 
