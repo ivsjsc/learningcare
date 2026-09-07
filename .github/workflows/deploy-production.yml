@@ -1,4 +1,5 @@
-# Production release: CenterCare shared Firebase project
+# Production release: LearningCare Hosting on the shared CenterCare Firebase project.
+# CenterCare remains the only backend (Functions / Firestore Rules / indexes) authority.
 name: Deploy LearningCare Production
 
 on:
@@ -25,13 +26,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
+  quality:
+    name: quality
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IVSCENTERCARE || secrets.FIREBASE_SERVICE_ACCOUNT || secrets.GCP_SA_KEY }}
-      FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -54,30 +52,75 @@ jobs:
       - name: Build production portal
         run: npm run build
 
+      - name: Upload verified Hosting artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: learningcare-dist-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy-production:
+    name: deploy-production
+    needs: quality
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IVSCENTERCARE || secrets.FIREBASE_SERVICE_ACCOUNT || secrets.GCP_SA_KEY }}
+      FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+    steps:
+      - name: Checkout Hosting configuration
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Download verified Hosting artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: learningcare-dist-${{ github.sha }}
+          path: dist/
+
       - name: Configure Firebase credentials
-        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
           if [ -n "${FIREBASE_SERVICE_ACCOUNT_JSON:-}" ]; then
             SA_FILE="$RUNNER_TEMP/firebase-service-account.json"
             printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$SA_FILE"
+            chmod 600 "$SA_FILE"
             echo "GOOGLE_APPLICATION_CREDENTIALS=$SA_FILE" >> "$GITHUB_ENV"
             echo "FIREBASE_AUTH_MODE=service_account" >> "$GITHUB_ENV"
           elif [ -n "${FIREBASE_TOKEN:-}" ]; then
             echo "FIREBASE_AUTH_MODE=token" >> "$GITHUB_ENV"
           else
-            echo "::error::Missing Firebase credential. Configure FIREBASE_SERVICE_ACCOUNT_IVSCENTERCARE, FIREBASE_SERVICE_ACCOUNT, GCP_SA_KEY, or FIREBASE_TOKEN."
+            echo "::error::Missing Firebase credential in repository/environment production. Configure FIREBASE_SERVICE_ACCOUNT_IVSCENTERCARE, FIREBASE_SERVICE_ACCOUNT, GCP_SA_KEY, or FIREBASE_TOKEN."
             exit 1
           fi
 
-      - name: Deploy LearningCare hosting only
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: Deploy LearningCare Hosting only
         shell: bash
         run: |
           set -euo pipefail
-          if [ "${FIREBASE_AUTH_MODE}" = "service_account" ]; then
-            npx --yes firebase-tools@15.15.0 deploy               --project ivscentercare               --only hosting:learningcare               --non-interactive
-          else
-            npx --yes firebase-tools@15.15.0 deploy               --project ivscentercare               --only hosting:learningcare               --non-interactive               --token "$FIREBASE_TOKEN"
+          AUTH_ARGS=()
+          if [ "${FIREBASE_AUTH_MODE}" = "token" ]; then
+            AUTH_ARGS+=(--token "$FIREBASE_TOKEN")
           fi
+          npx --yes firebase-tools@15.15.0 deploy \
+            --project ivscentercare \
+            --only hosting:learningcare \
+            --non-interactive \
+            "${AUTH_ARGS[@]}"
+
+      - name: Production smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-delay 3 https://learningcare.web.app/ -o /tmp/learningcare.html
+          grep -qi "LearningCare" /tmp/learningcare.html
+          echo "LearningCare production Hosting smoke PASS"
