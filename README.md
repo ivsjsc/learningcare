@@ -1,32 +1,13 @@
 # LearningCare by IVS
 
-Standalone Parent/Student presentation portal for the existing `ivscentercare` Firebase project.
+A web portal for families and students. The portal presents information maintained by CenterCare so a family can review learning activity without access to staff tools.
 
-## Architecture boundary
+## Review a family account change
 
-**CenterCare is the System of Record and the only backend deployment authority.**
+Start with the [feature specification](docs/FEATURE-SPEC.md). Compare the [access checks](scripts/test-learningcare-rules.cjs) with the [notification logic](scripts/test-notification-logic.cjs), then follow the [smoke test](SMOKE_TEST.md). Verify both what a user can open and which updates they receive.
 
-- Canonical operational data: `IVSJSC-VN/centercare`
-- Firebase Functions / Firestore rules / indexes: deployed from CenterCare only
-- LearningCare: reads CenterCare-owned scoped projections such as
-  `familyStudentViews/{familyId}/students/{studentId}` and `studentSelfViews/{studentUid}`
-- LearningCare does not calculate tuition/session entitlement independently.
-- LearningCare does not deploy Functions or Firestore rules.
+## Responsibility and release checks
 
-Run the guard before release:
+CenterCare owns operational records, tuition calculations, session entitlements and backend deployments. LearningCare reads scoped views and publishes only the web portal. Keep functions, database rules and indexes in the CenterCare release process.
 
-```bash
-npm run test:contract
-```
-
-## Firebase Hosting
-
-```bash
-npm run deploy:learningcare
-```
-
-The deploy command is intentionally hosting-only and targets the shared `ivscentercare` project.
-
-Expected public URL: <https://learningcare.web.app>.
-
-LearningCare remains available on the web portal even when Zalo OA, ZNS, or a Zalo Mini App have not been linked yet.
+Run `npm run test:contract` before release. Confirm the intended hosting target before using `npm run deploy:learningcare` in an approved release. The web portal can operate independently of optional Zalo integrations.
